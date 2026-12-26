@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { get, useStore } from '../lib/store';
+import { checkOnline, get, useStore } from '../lib/store';
 import type { VideoPost } from '../lib/types';
 import { youtube, type YTPlayer } from '../lib/youtube';
 import { Icon } from '../ui/icons';
@@ -17,17 +17,17 @@ export function Video({ post, active, onGone }: { post: VideoPost; active: boole
   // Browsers block sound until the page has been touched once.
   const wantSound = () => get().settings.sound && (navigator.userActivation?.hasBeenActive ?? true);
   useEffect(() => {
-    let gone = false; const el = document.createElement('div'); box.current!.append(el);
+    let gone = false, p: YTPlayer | undefined; const home = box.current!, el = document.createElement('div'); home.append(el);
     youtube().then((YT) => {
       if (gone) return;
-      const p = new YT.Player(el, { host: 'https://www.youtube-nocookie.com', videoId: post.yt, width: '100%', height: '100%', playerVars: { playsinline: 1, controls: 0, rel: 0, mute: 1, fs: 0, iv_load_policy: 3, origin: location.origin }, events: {
-        onReady: () => { if (gone) return; player.current = p; setReady(true); },
-        onStateChange: (e: { data: number }) => { if (gone) return; if (e.data === 2 && isActive.current) setPaused(true); if (e.data === 1) { setPlaying(true); setPaused(false); setSlow(false); if (!isActive.current) p.pauseVideo(); } if (e.data === 0) { p.seekTo(0, true); p.playVideo(); } },
+      p = new YT.Player(el, { host: 'https://www.youtube-nocookie.com', videoId: post.yt, width: '100%', height: '100%', playerVars: { playsinline: 1, controls: 0, rel: 0, mute: 1, fs: 0, iv_load_policy: 3, origin: location.origin }, events: {
+        onReady: () => { if (gone) return; player.current = p!; setReady(true); },
+        onStateChange: (e: { data: number }) => { if (gone) return; if (e.data === 2 && isActive.current) setPaused(true); if (e.data === 1) { setPlaying(true); setPaused(false); setSlow(false); if (!isActive.current) p!.pauseVideo(); } if (e.data === 0) { p!.seekTo(0, true); p!.playVideo(); } },
         onError: () => !gone && onGone(),
-        onAutoplayBlocked: () => { if (!gone) { p.mute(); p.playVideo(); } },
+        onAutoplayBlocked: () => { if (!gone) { p!.mute(); p!.playVideo(); } },
       } });
     }).catch(() => !gone && setSlow(true));
-    return () => { gone = true; try { player.current?.destroy(); } catch { /* already gone */ } player.current = null; el.remove(); };
+    return () => { gone = true; try { p?.destroy(); } catch { /* never got going */ } player.current = null; home.replaceChildren(); };
   }, [post.yt, tries]); // eslint-disable-line
   useEffect(() => {
     const p = player.current; if (!p || !ready) return;
@@ -38,7 +38,7 @@ export function Video({ post, active, onGone }: { post: VideoPost; active: boole
     if (!active || !sound || !ready || wantSound()) return;
     const on = () => { player.current?.unMute(); player.current?.setVolume(100); }; addEventListener('pointerup', on, { once: true }); return () => removeEventListener('pointerup', on);
   }, [active, sound, ready]);
-  useEffect(() => { if (!active || playing) return; const t = setTimeout(() => setSlow(true), 9000); return () => clearTimeout(t); }, [active, playing, tries]);
+  useEffect(() => { if (!active || playing) return; const t = setTimeout(() => { setSlow(true); void checkOnline(); }, 9000); return () => clearTimeout(t); }, [active, playing, tries]);
   return (
     <div className="video">
       <img className="poster" src={`https://i.ytimg.com/vi/${post.yt}/oar2.jpg`} alt="" draggable={false} onError={(e) => { const i = e.currentTarget, b = `https://i.ytimg.com/vi/${post.yt}/hqdefault.jpg`; if (i.src !== b) i.src = b; }} />

@@ -1,0 +1,50 @@
+# SmartScroll
+
+A feed you can scroll instead of Instagram, where every post teaches you something.
+
+## Start it
+
+```
+npm start
+```
+
+Then open http://localhost:5180. The first start on a new computer needs `npm install` first, and takes about a minute to collect posts. After that it opens at once and looks for new posts every three hours while it runs. Press Ctrl+C to stop it.
+
+## What's in the feed
+
+| Post | From |
+|---|---|
+| Short videos | YouTube Shorts from the channels in `content/channels.json` |
+| Cards | Written and drawn for this app, in `content/cards/` |
+| AI demos | Clips attached to new papers on Hugging Face |
+| News | Science, space, history and AI sites, listed in `scripts/fetch-feed.mjs` |
+| Pictures, on this day | NASA and Wikipedia |
+
+Likes, saved posts and history stay in the browser you use. Use **You > Save a backup** before switching browser or phone.
+
+## Changing things
+
+- **Channels:** add or remove a line in `content/channels.json`. The id is the part of a channel's address that starts with `UC`.
+- **Check-in messages:** `src/lib/messages.ts`.
+- **What gets left out** (violence, adverts, papers only researchers can read): `scripts/text.mjs`.
+- **Older videos:** a free YouTube key adds each channel's back catalogue. Put `YOUTUBE_API_KEY=...` in a file called `.env`. This hasn't been tried with a real key yet.
+
+## Checks
+
+| Command | What it checks |
+|---|---|
+| `npm test` | Feed mix, check-ins, content rules |
+| `npm run check:cards` | Every card's source and pictures still exist |
+| `node e2e/people.mjs` | 600-post sessions for different people |
+| `node e2e/feed.mjs <folder>` | Swiping, liking and videos in a real browser |
+| `node e2e/checkin.mjs <folder>` | The stop and the question |
+| `node e2e/cards.mjs <folder> 390 844` | A picture of every card, and that it fits |
+| `node e2e/bugs.mjs <folder>` | Bugs that were fixed once stay fixed |
+| `node e2e/offline.mjs <folder>` | Opening with no internet |
+
+The browser checks need `npm start` running (offline starts its own). They save pictures into the folder you name.
+
+## Before sharing it with other people
+
+- The see-through layer over videos (`src/posts/Video.tsx`) makes swiping work. Check it against YouTube's rules.
+- Message `d10` in `src/lib/messages.ts` is personal to the first user.

@@ -15,7 +15,7 @@ const OUT = join(root, 'public/feed/feed.json'), STATE = join(root, '.cache/stat
 if (existsSync(join(root, '.env'))) process.loadEnvFile(join(root, '.env'));
 const KEY = process.env.YOUTUBE_API_KEY;
 const UA = 'SmartScrollFeed/0.1 (personal feed reader)';
-const DAY = 864e5, now = Date.now();
+const DAY = 864e5; let now = Date.now(), answered = 0; // both set again for every collection
 const xml = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@', processEntities: { enabled: true, maxTotalExpansions: 1e6 }, htmlEntities: false });
 const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
 const str = (x) => (x == null ? '' : typeof x === 'object' ? String(x['#text'] ?? '') : String(x));
@@ -25,7 +25,7 @@ async function get(url, { as = 'text', tries = 2, ms = 12000, method = 'GET' } =
   for (let i = 0; ; i++) {
     try {
       const r = await fetch(url, { method, headers: { 'user-agent': UA, 'accept-language': 'en' }, signal: AbortSignal.timeout(ms) });
-      if (r.ok) return as === 'head' ? r.headers : await r[as]();
+      if (r.ok) answered++; if (r.ok) return as === 'head' ? r.headers : await r[as]();
       const e = Object.assign(new Error(`${r.status} from ${new URL(url).host}`), { status: r.status });
       if (r.status < 500 && r.status !== 429) throw Object.assign(e, { final: true });
       throw e;
@@ -194,22 +194,24 @@ async function past(have, state) {
   return { failed: res.failed, posts: res.flat().filter(Boolean) };
 }
 
-export async function collect(log = console.log) {
+/** Saves after each source, so a slow one never holds up the rest. onSaved is told which source just finished. */
+export async function collect(log = console.log, onSaved = () => {}) {
+  now = Date.now(); answered = 0;
   mkdirSync(dirname(OUT), { recursive: true }); mkdirSync(dirname(STATE), { recursive: true });
   const read = (f, or) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return or; } };
   const old = read(OUT, { posts: [] }), state = { blocked: {}, deep: {}, potd: {}, past: {}, nasa: 0, ...(old.posts.length ? read(STATE, {}) : {}) };
   const have = new Map(old.posts.filter(keepable).map((p) => [p.id, tidy(p)]));
+  const keep = { news: 21, demo: 150 }, write = (f, d) => { writeFileSync(f + '.tmp', JSON.stringify(d)); renameSync(f + '.tmp', f); };
+  const list = () => [...have.values()].filter((p) => !keep[p.kind] || !p.date || Date.now() - Date.parse(p.date) < keep[p.kind] * DAY);
+  const save = (done) => { const posts = list(); if (posts.length) { write(OUT, { updated: answered || !old.updated ? new Date().toISOString() : old.updated, posts }); if (done) write(STATE, state); /* only at the end: until then, what it lists as fetched isn't all saved */ } return posts.length; };
   const jobs = { videos, demos, news, pictures, past }, added = {};
   await Promise.all(Object.entries(jobs).map(async ([name, job]) => {
     const t = Date.now();
-    try { const { posts, failed } = await job(have, state); let n = 0; for (const p of posts) if (!have.has(p.id) && keepable(p)) { have.set(p.id, tidy(p)); n++; } added[name] = n; log(`${name}: ${n} new${failed ? `, ${failed} requests failed` : ''} (${Math.round((Date.now() - t) / 1000)}s)`); }
+    try { const { posts, failed } = await job(have, state); let n = 0; for (const p of posts) if (!have.has(p.id) && keepable(p)) { have.set(p.id, tidy(p)); n++; } added[name] = n; if (n) save(); log(`${name}: ${n} new${failed ? `, ${failed} requests failed` : ''} (${Math.round((Date.now() - t) / 1000)}s)`); }
     catch (e) { added[name] = 0; log(`${name}: skipped, ${e.message}`); }
+    onSaved(name);
   }));
-  const keep = { news: 21, demo: 150 };
-  const posts = [...have.values()].filter((p) => !keep[p.kind] || !p.date || now - Date.parse(p.date) < keep[p.kind] * DAY);
-  const write = (f, d) => { writeFileSync(f + '.tmp', JSON.stringify(d)); renameSync(f + '.tmp', f); };
-  if (posts.length) { write(OUT, { updated: new Date().toISOString(), posts }); write(STATE, state); }
-  log(`${posts.length} posts in the pile`);
+  log(`${save(true)} posts in the pile`);
   return added;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await collect();

@@ -35,7 +35,7 @@ export function App() {
       {tab === 'you' && <div className="pane" data-on><You /></div>}
       {view && <div className="pane viewer" data-on><Feed list={view.list} from={view.i} on={free} onEnd={() => history.back()} /><button className="closeview" aria-label="Close" onClick={() => history.back()}><Icon name="back" /></button></div>}
     </main>
-    <nav inert={phase !== 'free'} aria-label="Main">{TABS.map(([id, name, icon]) => <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => { if (view) history.back(); else if (topic && id === 'explore' && tab === 'explore') history.back(); setTab(id); }}><Icon name={icon} /><span>{name}</span></button>)}</nav>
+    <nav inert={phase !== 'free'} aria-label="Main">{TABS.map(([id, name, icon]) => <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => { const steps = (view ? 1 : 0) + (topic && !(view && id === tab) ? 1 : 0); if (steps) { history.go(-steps); setView(null); if (steps > (view ? 1 : 0)) setTopic(null); } setTab(id); }}><Icon name={icon} /><span>{name}</span></button>)}</nav>
     {offline && phase === 'free' && <p className="offline" role="status">You’re offline. Cards still work, videos won’t.</p>}
     {toast && <div className="toast" role="status" key={toast.n}><span>{toast.text}</span>{toast.undo && <button onClick={toast.undo}>Undo</button>}</div>}
     <CheckInScreen />

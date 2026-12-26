@@ -1,24 +1,24 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { passPost, sawSoft } from '../lib/checkin';
 import { PALETTE } from '../lib/cards';
 import { messageById } from '../lib/messages';
-import { feed as ranker, get, getTaste, markSeen, react, save, setCheck, setSettings, share, toast, useStore } from '../lib/store';
-import { localMD } from '../lib/rank';
-import { TOPICS } from '../lib/topics';
+import { checkOnline, feed as ranker, get, getTaste, markSeen, react, save, setCheck, setSettings, share, toast, unreact, useStore } from '../lib/store';
+import { localMD, topicWeight, type Picked } from '../lib/rank';
+import { TOPICS, TOPIC_IDS } from '../lib/topics';
 import type { Post } from '../lib/types';
 import { Card } from '../posts/Card';
 import { Demo, News, Past, Picture } from '../posts/Media';
 import { Video } from '../posts/Video';
 import { Icon } from './icons';
 
-type Item = { key: string; post: Post; repeat?: boolean; outside?: boolean } | { key: string; soft: string };
+type Item = { key: string; post: Post; pick?: Picked } | { key: string; soft: string };
 const AHEAD = 7, desktop = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
 const GLIDE = 300;
 
 /** With no list it is the endless feed. With a list (a topic, a search, saved posts) it shows those. */
 export function Feed({ list, from = 0, on, onEnd }: { list?: Post[]; from?: number; on: boolean; onEnd?: () => void }) {
   const box = useRef<HTMLDivElement>(null), track = useRef<HTMLDivElement>(null), mouse = useRef(desktop()).current, n = useRef(0), far = useRef(from), ready = useStore((s) => s.ready);
-  const make = useCallback((count: number): Item[] => { const out: Item[] = []; for (let i = 0; i < count; i++) { const p = ranker.next(getTaste()); if (!p) break; out.push({ key: 'k' + n.current++, post: p.post, repeat: p.repeat, outside: p.why === 'explore' }); } return out; }, []);
+  const make = useCallback((count: number): Item[] => { const out: Item[] = []; for (let i = 0; i < count; i++) { const p = ranker.next(getTaste()); if (!p) break; out.push({ key: 'k' + n.current++, post: p.post, pick: p }); } return out; }, []);
   const [items, setItems] = useState<Item[]>(() => (list ? list.map((post, i) => ({ key: 'l' + i, post })) : ready ? make(AHEAD + 1) : []));
   const [at, setAt] = useState(from), [still, setStill] = useState(from), atRef = useRef(from), itemsRef = useRef(items), busy = useRef(false), timer = useRef(0), nextSoft = useRef<string | null>(null), [tick, bump] = useState(0);
   itemsRef.current = items; atRef.current = at;
@@ -41,11 +41,12 @@ export function Feed({ list, from = 0, on, onEnd }: { list?: Post[]; from?: numb
 
   const go = useCallback((i: number) => {
     const el = box.current; if (!el || (mouse && busy.current)) return;
+    if (!list && i > itemsRef.current.length - 1) toast('No more posts. Check Your mix, under You.');
     i = Math.max(0, Math.min(itemsRef.current.length - 1, i)); const calm = get().settings.calm, ms = calm ? 60 : mouse ? 480 : GLIDE + 40;
     // With a mouse, input is held off while it slides, so one flick of a wheel or trackpad moves one post.
     busy.current = true; if (mouse) el.style.overflowY = 'hidden'; atRef.current = i; setAt(i); place(i * height(), !calm);
     clearTimeout(timer.current); timer.current = window.setTimeout(() => { if (mouse) el.style.overflowY = ''; busy.current = false; if (mouse) place(i * height()); setStill(i); }, ms);
-  }, [mouse, place]);
+  }, [mouse, place, list]);
   useEffect(() => {
     const el = box.current!, size = new ResizeObserver(() => place(atRef.current * height())); size.observe(el);
     if (mouse) {
@@ -53,7 +54,7 @@ export function Feed({ list, from = 0, on, onEnd }: { list?: Post[]; from?: numb
       el.addEventListener('scroll', scroll, { passive: true }); return () => { el.removeEventListener('scroll', scroll); size.disconnect(); };
     }
     let g: { x: number; y: number; from: number; drag: boolean; trail: [number, number][] } | null = null;
-    const start = (e: TouchEvent) => { if (e.touches.length > 1) { g = null; return; } const t = e.touches[0], now = new DOMMatrix(getComputedStyle(track.current!).transform).m42; g = { x: t.clientX, y: t.clientY, from: -now, drag: false, trail: [[e.timeStamp, t.clientY]] }; };
+    const start = (e: TouchEvent) => { if (e.touches.length > 1) { const mid = g?.drag; g = null; if (mid) go(atRef.current); return; } const t = e.touches[0], now = new DOMMatrix(getComputedStyle(track.current!).transform).m42; g = { x: t.clientX, y: t.clientY, from: -now, drag: false, trail: [[e.timeStamp, t.clientY]] }; };
     const move = (e: TouchEvent) => {
       if (!g) return; const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y;
       if (!g.drag) {
@@ -68,8 +69,8 @@ export function Feed({ list, from = 0, on, onEnd }: { list?: Post[]; from?: numb
     };
     const end = (e: TouchEvent) => {
       if (!g?.drag) { if (g && Math.abs(g.from - atRef.current * height()) > 1) go(atRef.current); g = null; return; }
-      const [t1, y1] = g.trail.at(-1)!, [t0, y0] = g.trail.find(([t]) => t1 - t < 90)!, v = e.timeStamp - t1 > 90 ? 0 : (y0 - y1) / Math.max(1, t1 - t0), moved = g.y - y1, h = height();
-      const step = v > 0.25 && moved > 0 ? 1 : v < -0.25 && moved < 0 ? -1 : Math.abs(moved) > h * 0.25 && Math.abs(v) < 0.25 ? Math.sign(moved) : 0;
+      const [t1, y1] = g.trail.at(-1)!, at90 = g.trail.findIndex(([t]) => t1 - t < 90), [t0, y0] = g.trail[Math.max(0, Math.min(at90, g.trail.length - 2))], /* at least two points, or one stutter would hide a flick */ v = e.timeStamp - t1 > 90 ? 0 : (y0 - y1) / Math.max(1, t1 - t0), moved = g.y - y1, h = height();
+      const step = v > 0.25 && moved > 0 ? 1 : v < -0.25 && moved < 0 ? -1 : Math.abs(moved) > h * 0.18 && Math.abs(v) < 0.25 ? Math.sign(moved) : 0;
       g = null; go(atRef.current + step);
     };
     el.addEventListener('touchstart', start, { passive: true }); el.addEventListener('touchmove', move, { passive: false }); el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
@@ -90,16 +91,22 @@ export function Feed({ list, from = 0, on, onEnd }: { list?: Post[]; from?: numb
     if (soft) { nextSoft.current = soft; bump((x) => x + 1); }
   }, [at]);
 
-  const offline = useStore((s) => s.offline);
-  useEffect(() => { if (offline && !list) setItems((l) => [...l.slice(0, atRef.current + 1), ...make(AHEAD)]); }, [offline]); // eslint-disable-line -- videos waiting further down can't play now
+  /** Picks the posts further down again. The ones dropped were never shown, so they go back in the pile. */
+  const refill = useCallback((keepNext: number, first?: () => void) => {
+    const l = itemsRef.current, cutAt = atRef.current + 1 + keepNext; ranker.giveBack(l.slice(cutAt).flatMap((x) => ('post' in x && x.pick ? [x.pick] : []))); first?.();
+    const kept = l.slice(0, cutAt), next = [...kept, ...make(AHEAD + 1 + atRef.current + 1 - kept.length)]; itemsRef.current = next; setItems(next);
+  }, [make]);
+  const offline = useStore((s) => s.offline), wish = useStore((s) => s.settings), want = JSON.stringify([wish.picks, wish.mix, offline]), applied = useRef(want);
+  useEffect(() => { // the sliders moved, or the internet went or came back
+    if (list || !(on || offline) || applied.current === want) return; applied.current = want; refill(0);
+  }, [want, on, list, offline, refill]);
 
-  const gone = useCallback((key: string) => { broken.current.add(key); bump((x) => x + 1); }, []);
+  const gone = useCallback((key: string) => { broken.current.add(key); bump((x) => x + 1); void checkOnline(); }, []);
   useEffect(() => { if (at > items.length - 1 && items.length) setAt(items.length - 1); }, [items.length, at]);
   const vote = useCallback((p: Post, v: 1 | -1) => {
-    const now = react(p, v);
-    if (!list && now) setItems((l) => (l.length > atRef.current + 2 ? [...l.slice(0, atRef.current + 2), ...make(AHEAD)] : l)); // posts further down are picked again
-    if (v === 1) { if (now) toast(`More ${TOPICS[p.topic].name} coming up`); } else if (now) { toast(`Less ${TOPICS[p.topic].name} from now on`, () => react(p, -1)); setTimeout(() => 'post' in (itemsRef.current[atRef.current] ?? {}) && (itemsRef.current[atRef.current] as { post: Post }).post === p && go(atRef.current + 1), 500); }
-  }, [list, make, go]);
+    let now = 0; if (list) now = react(p, v); else refill(1, () => { now = react(p, v); });
+    if (v === 1) { if (now) toast(`More ${TOPICS[p.topic].name} coming up`); } else if (now) { toast(`Less ${TOPICS[p.topic].name} from now on`, () => { unreact(p.id); toast('Undone'); }); setTimeout(() => 'post' in (itemsRef.current[atRef.current] ?? {}) && (itemsRef.current[atRef.current] as { post: Post }).post === p && go(atRef.current + 1), 500); }
+  }, [list, refill, go]);
 
   useEffect(() => {
     if (!on) return;
@@ -115,11 +122,12 @@ export function Feed({ list, from = 0, on, onEnd }: { list?: Post[]; from?: numb
     addEventListener('keydown', key); addEventListener('blur', blur); return () => { removeEventListener('keydown', key); removeEventListener('blur', blur); };
   }, [on, go, vote]);
 
-  const today = useMemo(() => localMD(Date.now()), []);
+  const today = localMD(Date.now());
   return (
     <div className="feedwrap">
       <div ref={box} className={'feed' + (mouse ? '' : ' touch')} data-at={at} tabIndex={-1} aria-label="Posts"><div ref={track} className="track">
-        {Array.from({ length: slots }, (_, i) => { const it = items[i], near = Math.abs(i - at) <= (i > at ? 2 : 1); return <section key={i} className="slide" aria-hidden={i !== still && i !== at} inert={i !== still && i !== at}>{near && it && ('soft' in it ? <Soft key={it.key} id={it.soft} /> : <Slide key={it.key} post={it.post} repeat={it.repeat} outside={it.outside} today={today} active={on && i === at} onVote={vote} onGone={() => gone(it.key)} />)}</section>; })}
+        {Array.from({ length: slots }, (_, i) => { const it = items[i], near = Math.abs(i - at) <= (i > at ? 2 : 1); return <section key={i} className="slide" aria-hidden={i !== still && i !== at} inert={i !== still && i !== at}>{near && it && ('soft' in it ? <Soft key={it.key} id={it.soft} /> : <Slide key={it.key} post={it.post} repeat={it.pick?.repeat} outside={it.pick?.why === 'explore'} today={today} active={on && i === at} onVote={vote} onGone={() => gone(it.key)} />)}</section>; })}
+        {!list && !items.length && ready && <section className="slide endlist"><p>{TOPIC_IDS.every((t) => topicWeight(getTaste(), t) <= 0) ? 'Every topic is turned down to zero. Turn one up under You, in Your mix.' : 'Nothing to show right now.'}</p></section>}
         {!!list && <section className="slide endlist"><p>That’s all of these.</p>{onEnd && <button className="btn" onClick={onEnd}>Back</button>}</section>}
       </div></div>
       <div className="arrows"><button aria-label="Previous post" disabled={at === 0} onClick={() => go(at - 1)}><Icon name="up" /></button><button aria-label="Next post" onClick={() => go(at + 1)}><Icon name="down" /></button></div>

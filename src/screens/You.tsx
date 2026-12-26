@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { PALETTE } from '../lib/cards';
 import { messageById } from '../lib/messages';
 import { backup, dayKey, db, get, getTaste, restore, setSettings, toast, useStore, wipe, type Seen, type Settings } from '../lib/store';
-import { topicWeight } from '../lib/rank';
+import { baseWeight, topicWeight } from '../lib/rank';
 import { TOPICS, TOPIC_IDS } from '../lib/topics';
 
 const mins = (ms: number) => { const m = Math.round(ms / 60e3); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
@@ -18,7 +18,7 @@ export function You() {
     <section><h2>Your time</h2><p className="lead">{today ? `${mins(today.ms)} and ${today.posts} ${today.posts === 1 ? 'post' : 'posts'} today` : 'Nothing yet today'}</p>
       <div className="week">{days.map((d) => <div key={d.k} title={`${d.name}: ${mins(d.d?.ms ?? 0)}, ${d.d?.posts ?? 0} posts`}><small>{d.d && d.d.ms > 30e3 ? Math.round(d.d.ms / 60e3) : ''}</small><i style={{ height: `${((d.d?.ms ?? 0) / top) * 100}%` }} /><span>{d.name}</span></div>)}</div><p className="hint">Minutes a day, over the last week</p></section>
     <section><h2>Your mix</h2><p className="hint">What decides your feed: your sliders, plus what you like. About 1 in 5 posts always comes from outside your favourites.</p>
-      {TOPIC_IDS.map((t, i) => <label key={t} className="mix"><span><i style={{ background: PALETTE[t].bg }} />{TOPICS[t].name}</span><input type="range" min={0} max={2} step={0.1} value={s.mix[t] ?? (s.picks.includes(t) || !s.picks.length ? 1 : 0.5)} style={{ '--f': `${((s.mix[t] ?? (s.picks.includes(t) || !s.picks.length ? 1 : 0.5)) / 2) * 100}%` } as React.CSSProperties} onChange={(e) => setSettings({ mix: { ...s.mix, [t]: +e.target.value }, picks: s.picks.includes(t) || !s.picks.length ? s.picks : [...s.picks, t] })} /><b>{Math.round(weights[i] * 100)}%</b></label>)}
+      {TOPIC_IDS.map((t, i) => <label key={t} className="mix"><span><i style={{ background: PALETTE[t].bg }} />{TOPICS[t].name}</span><input type="range" min={0} max={2} step={0.1} value={baseWeight(s, t)} style={{ '--f': `${(baseWeight(s, t) / 2) * 100}%` } as React.CSSProperties} onChange={(e) => setSettings({ mix: { ...s.mix, [t]: +e.target.value } })} /><b>{Math.round(weights[i] * 100)}%</b></label>)}
       <button className="btn" onClick={() => setSettings({ mix: {} })}>Reset the sliders</button></section>
     <section><h2>Things you’ve learned</h2>{learned.length ? <><ul className="facts">{(all ? learned : learned.slice(0, 6)).map((l) => <li key={l.id}>{l.learned}</li>)}</ul>{learned.length > 6 && <button className="btn" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${learned.length}`}</button>}</> : <p className="hint">Facts from the visual cards you see collect here.</p>}</section>
     <section><h2>What gets you to stop</h2>{worked.length ? <ul className="worked">{worked.map(([id, [l, n]]) => <li key={id}><b>{messageById(id)?.big}</b><span>You left {l} of {n} times</span></li>)}</ul> : <p className="hint">When a check-in gets you to put the app down, it’s noted here.</p>}</section>

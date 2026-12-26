@@ -22,3 +22,4 @@ it('soft cards come every 15 to 25 posts with changing words', () => {
 });
 it('notes whether a soft card worked', () => { let s = sawSoft(use(undefined, 2 * MIN), 's1', 2 * MIN); expect(tick(s, s.last + AWAY, true, LIMIT).log.at(-1)).toMatchObject({ msg: 's1', left: true }); s = use(s, 3 * MIN); expect(s.log.at(-1)).toMatchObject({ msg: 's1', left: false }); });
 it('has about 30 messages with their own ids', () => { const all = [...SOFT, ...HARD, ...DEEP]; expect(all.length).toBeGreaterThanOrEqual(30); expect(new Set(all.map((m) => m.id)).size).toBe(all.length); });
+it('ten minutes away with the stop showing counts as a break', () => { let s = use(undefined, 15 * MIN); const t = s.last; for (let i = 1; i < 700; i++) s = tick(s, t + i * 1000, true, LIMIT); expect(s.phase).toBe('free'); expect(s.log.at(-1)!.left).toBe(true); });

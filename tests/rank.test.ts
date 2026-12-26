@@ -28,6 +28,15 @@ describe('feed', () => {
     for (let i = 0; i < 400; i++) { const x = f.next(tasteFrom(['science'], {}, re))!; if (x.why === 'explore') out++; re.push(like(x.post.topic, x.post.tags)); f.react(1, x.post.topic, x.post.tags); }
     expect(out / 400).toBeGreaterThan(0.17); expect(out / 400).toBeLessThan(0.28);
   });
+  it('gives back posts that were lined up but never shown', () => {
+    const f = new Feed(pile(1), new Map(), rng(5)), t = tasteFrom([], {}, []), total = pile(1).length, shown = new Set<string>();
+    for (let i = 0; i < total; i++) { const l = Array.from({ length: 6 }, () => f.next(t)!); f.giveBack(l.slice(1)); expect(l[0].repeat, String(i)).toBeFalsy(); expect(shown.has(l[0].post.id)).toBe(false); shown.add(l[0].post.id); }
+    expect(shown.size).toBe(total); expect(f.next(t)!.repeat).toBe(true);
+  });
+  it('moving a slider down never raises a topic', () => {
+    const w = (mix: Partial<Record<Topic, number>>) => topicWeight(tasteFrom(['history'], mix, []), 'space');
+    expect(w({ space: 0.2 })).toBeLessThan(w({})); expect(w({ space: 0.1 })).toBeLessThan(w({ space: 0.2 })); expect(new Feed(pile(2), new Map(), rng(1)).next(tasteFrom([], Object.fromEntries(TOPIC_IDS.map((x) => [x, 0])), []))).toBeNull();
+  });
   it('mixes kinds close to the plan and never runs four in a row', () => {
     const l = run(new Feed(pile(200), new Map(), rng(5)), 600, []), k = (x: Kind) => l.filter((p) => p.post.kind === x).length / 600;
     expect(k('video')).toBeGreaterThan(0.36); expect(k('video')).toBeLessThan(0.54); expect(k('card')).toBeGreaterThan(0.17);

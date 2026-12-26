@@ -16,7 +16,7 @@ if (Math.max(newest('src'), newest('content'), newest('public'), statSync('index
 }
 const age = () => { try { return (Date.now() - Date.parse(JSON.parse(readFileSync(FEED, 'utf8')).updated)) / 36e5; } catch { return Infinity; } };
 let busy = false;
-const refresh = async () => { if (busy || age() < HOURS) return; busy = true; try { await collect((m) => console.log(new Date().toLocaleTimeString(), m)); } catch (e) { console.log('Could not refresh the feed:', e.message); } busy = false; };
+const refresh = async (onSaved) => { if (busy || age() < HOURS) return; busy = true; try { await collect((m) => console.log(new Date().toLocaleTimeString(), m), onSaved); } catch (e) { console.log('Could not refresh the feed:', e.message); } busy = false; };
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 const server = http.createServer((q, r) => {
   let path; try { path = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)); } catch { r.writeHead(400).end(); return; }
@@ -28,5 +28,5 @@ const server = http.createServer((q, r) => {
   const s = createReadStream(file); s.on('error', () => r.destroy()); zip ? s.pipe(createGzip()).pipe(r) : s.pipe(r);
 });
 server.on('error', (e) => { console.log(e.code === 'EADDRINUSE' ? `SmartScroll is already running: http://localhost:${PORT}` : e.message); process.exit(1); });
-if (age() === Infinity) { console.log('Collecting the first posts, about a minute…'); await refresh(); }
-server.listen(PORT, '127.0.0.1', () => { console.log(`\nSmartScroll is ready: http://localhost:${PORT}\n`); void refresh(); setInterval(refresh, 10 * 60e3); });
+if (age() === Infinity) { console.log('Collecting the first posts, about half a minute…'); await new Promise((go) => { void refresh((name) => name === 'videos' && go()).then(go); }); }
+server.listen(PORT, '127.0.0.1', () => { console.log(`\nSmartScroll is ready: http://localhost:${PORT}\n`); void refresh(); setInterval(() => void refresh(), 10 * 60e3); });

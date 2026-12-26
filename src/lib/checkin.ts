@@ -29,7 +29,7 @@ export function tick(s: CheckIn, now: number, visible: boolean, limit: number, r
     return fresh(now, { ...s, log }, rng);
   }
   if (!visible) return s;
-  if (s.phase !== 'free') return { ...s, last: now };
+  if (s.phase !== 'free') return s; // the clock stands still, so ten minutes on these screens counts as a break
   const add = Math.min(Math.max(gap, 0), 5000);
   const n: CheckIn = { ...s, last: now, active: s.active + add, visit: s.visit + add };
   if (n.pending && now - n.pending.t >= 120e3) { n.log = note(n, { ...n.pending, left: false }); n.pending = undefined; }
@@ -46,7 +46,7 @@ export const sawSoft = (s: CheckIn, msg: string, now: number): CheckIn => ({ ...
 export function carryOn(s: CheckIn, now: number, rng = Math.random): CheckIn {
   if (s.phase !== 'stop') return s;
   const m = pickMessage(DEEP, s.recent, rng);
-  return { ...s, phase: 'ask', ask: m.id, askedAt: now, recent: shown(s, m.id) };
+  return { ...s, phase: 'ask', ask: m.id, askedAt: now, last: now, recent: shown(s, m.id) };
 }
 export function keepGoing(s: CheckIn, now: number): CheckIn {
   if (s.phase !== 'ask' || now - (s.askedAt ?? now) < PAUSE - 100) return s;
