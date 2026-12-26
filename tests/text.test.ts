@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript, used by the collector
-import { apod, cleanTitle, isJargon, isJunk, tidy, wanted } from '../scripts/text.mjs';
+import { apod, cleanTitle, isJargon, isJunk, teaches, tidy, wanted } from '../scripts/text.mjs';
+import { tagsFor, topicsOf } from '../src/lib/topics';
 const post = (kind: string, title: string, more = {}) => ({ kind, title, text: '', votes: 10, ...more });
 describe('what gets into the feed', () => {
   it('leaves out killings and unknown battles, keeps the famous ones', () => {
@@ -23,5 +24,15 @@ describe('what gets into the feed', () => {
   it('cleans titles', () => {
     expect(cleanTitle('How stars die #space #shorts', 'Dr Becky')).toBe('How stars die');
     expect(apod(post('news', 'APOD: 2026 December 26 – Starry Night', { text: 'Menu Search Explanation: Meteors streak over a field painted more than a hundred and fifty years ago.' }))).toMatchObject({ title: 'Starry Night', text: expect.stringMatching(/^Meteors/) });
+  });
+  it('keeps videos you learn from and drops the ones that are only fun', () => {
+    for (const t of ['Extreme Gift Delivery', 'Beat Me, Win $100', 'First To 3 Wins!', '4 Levels of Satisfying Crunches']) expect(teaches(t, true), t).toBe(false);
+    for (const t of ['Why Do People Pass Out On Roller Coasters?', 'How Big Is a Shooting Star?']) expect(teaches(t, true), t).toBe(true);
+    expect(teaches('How Voyager 2 Escaped the Sun’s Gravity')).toBe(true); expect(teaches('A new phone', false, 'Made with help #SomethingPartner')).toBe(false);
+  });
+  it('gives a video every subject it is about', () => {
+    expect(topicsOf({ topic: 'engineering', tags: tagsFor('Why NASA Abandoned a $2.7BN Moon Launcher', '', 'engineering') })).toContain('space');
+    expect(tagsFor('First images from the Nancy Grace Roman Space Telescope', '', 'engineering')).not.toContain('ancient-rome');
+    expect(tagsFor('Which Grip Is Best For The Lats?', '', 'fitness')).toContain('training');
   });
 });

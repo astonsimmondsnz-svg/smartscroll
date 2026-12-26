@@ -7,8 +7,8 @@ import { XMLParser } from 'fast-xml-parser';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { tagsFor, topicFor } from '../src/lib/topics.ts';
-import { apod, cleanTitle, cut, decode, isDull, isJunk, isGrim, isForeign, paperText, plain, tidy, wanted } from './text.mjs';
+import { SUBTOPICS, tagsFor, topicFor } from '../src/lib/topics.ts';
+import { apod, cleanTitle, cut, decode, isDull, isJunk, isGrim, isForeign, paperText, plain, teaches, tidy, wanted } from './text.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(root, 'public/feed/feed.json'), STATE = join(root, '.cache/state.json');
@@ -44,7 +44,7 @@ async function wiki(url) {
 }
 const VISUAL = ['image-video-ai', 'robotics'];
 /** Rules can get stricter later, so they are applied to old posts too. */
-const keepable = (p) => wanted(p) && !/^APOD: /.test(p.title) && (p.kind === 'demo' ? p.tags.some((t) => VISUAL.includes(t)) || p.votes >= 80 : p.kind === 'video' ? !isJunk(p.title) : p.kind === 'past' ? !isDull(p.title, p.year) && !/\.mw-/.test(p.title) : true);
+const keepable = (p) => wanted(p) && !/^APOD: /.test(p.title) && (p.kind === 'demo' ? p.tags.some((t) => VISUAL.includes(t)) : p.kind === 'video' ? !isJunk(p.title) : p.kind === 'past' ? !isDull(p.title, p.year) && !/\.mw-/.test(p.title) : true);
 
 /** Runs a job over a list, a few at a time. A failed item gives null. */
 async function pool(list, n, job) {
@@ -53,33 +53,51 @@ async function pool(list, n, job) {
   return Object.assign(out, { failed });
 }
 
+const readJson = (f) => JSON.parse(readFileSync(join(root, f), 'utf8'));
+/** Labels made by watching over the list by hand: "x" leaves a video out, otherwise its narrow topics, main one first. They beat the automatic ones. */
+const labelled = (tags) => { const l = tags.split(',').filter((g) => SUBTOPICS[g]); return { topic: SUBTOPICS[l[0]][0], tags: l }; };
+/** Every video in the pile goes through the current channel list and labels, so a change there also cleans up old posts. */
+function recheck(have) {
+  const labels = readJson('content/labels.json'), by = new Map(readJson('content/channels.json').map((c) => [c.name, c]));
+  for (const [id, p] of have) if (p.kind === 'video') {
+    const l = labels[p.yt], c = by.get(p.channel);
+    if (l === 'x' || (!l && (!c || !teaches(p.title, c.strict)))) have.delete(id);
+    else if (l) have.set(id, { ...p, ...labelled(l) });
+  }
+}
 async function videos(have, state) {
-  const channels = JSON.parse(readFileSync(join(root, 'content/channels.json'), 'utf8'));
+  const channels = readJson('content/channels.json'), labels = readJson('content/labels.json');
   const found = [];
   const res = await pool(channels, 8, async (c) => {
     const list = 'UUSH' + c.id.slice(2), rows = [];
     const f = xml.parse(await get(`https://www.youtube.com/feeds/videos.xml?playlist_id=${list}`)).feed;
-    for (const e of arr(f?.entry)) rows.push({ id: str(e['yt:videoId']), title: str(e.title), text: str(e['media:group']?.['media:description']), date: e.published });
+    for (const e of arr(f?.entry)) rows.push({ id: str(e['yt:videoId']), title: str(e.title), text: str(e['media:group']?.['media:description']), date: e.published, views: +(e['media:group']?.['media:community']?.['media:statistics']?.['@views'] ?? 0) });
+    const usual = (l) => l.map((x) => x.views).filter(Boolean).sort((a, b) => a - b)[Math.floor(l.length / 2)] || 0, mid = usual(rows);
     if (KEY && !state.deep[c.id]) {
-      let token = '';
+      let token = ''; const old = [];
       for (let page = 0; page < 4; page++) {
-        const d = await get(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&maxResults=50&playlistId=${list}&pageToken=${token}&key=${KEY}`, { as: 'json' });
-        for (const e of d.items) rows.push({ id: e.contentDetails.videoId, title: e.snippet.title, text: e.snippet.description, date: e.contentDetails.videoPublishedAt });
+        const d = await get(`https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=50&playlistId=${list}&pageToken=${token}&key=${KEY}`, { as: 'json' });
+        const ids = d.items.map((e) => e.contentDetails.videoId);
+        if (ids.length) for (const e of (await get(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,status&id=${ids.join(',')}&key=${KEY}`, { as: 'json' })).items) if (e.status?.embeddable !== false) old.push({ id: e.id, ok: true, title: e.snippet.title, text: e.snippet.description, date: e.snippet.publishedAt, views: +(e.statistics?.viewCount ?? 0) });
         if (!(token = d.nextPageToken ?? '')) break;
       }
+      // Only the ones that did well for this channel: older and unpopular is rarely worth it.
+      const m = usual(old), known = new Set(rows.map((x) => x.id)); rows.push(...old.filter((x) => !known.has(x.id) && x.views >= m).sort((a, b) => b.views - a.views).slice(0, 30));
       state.deep[c.id] = 1;
     }
-    for (const r of rows) found.push({ ...r, c });
+    for (const r of rows) found.push({ ...r, c, ...(mid && r.views && now - Date.parse(r.date) > 2 * DAY && { pop: Math.round((r.views / mid) * 100) / 100 }) });
   });
-  const seen = new Set(), fresh = found.filter((v) => v.id && !seen.has(v.id) && seen.add(v.id) && !have.has('v:' + v.id) && !state.blocked[v.id] && !isJunk(v.title, v.text) && !isForeign(v.title));
+  const seen = new Set(), fresh = found.filter((v) => v.id && !seen.has(v.id) && seen.add(v.id) && !have.has('v:' + v.id) && !state.blocked[v.id] && labels[v.id] !== 'x' && (labels[v.id] || (!isJunk(v.title, v.text) && !isForeign(v.title) && teaches(cleanTitle(v.title, v.c.name), v.c.strict, v.title + ' ' + v.text))));
+  for (const v of found) { const p = have.get('v:' + v.id); if (p) have.set(p.id, { ...p, ...(v.pop && { pop: v.pop }), ...(!labels[v.id] && (({ tags }) => ({ tags, topic: topicFor(tags, v.c.topic, !!v.c.mixed) }))({ tags: tagsFor(p.title, v.text, v.c.topic) })) }); }
   // YouTube says here whether a video may be played on other sites.
-  const ok = await pool(fresh, 10, async (v) => {
+  const ok = await pool(fresh, 6, async (v) => {
+    if (v.ok) return true;
     try { await get(`https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/shorts/${v.id}`, { as: 'json' }); return true; }
     catch (e) { if ([400, 401, 403, 404].includes(e.status)) state.blocked[v.id] = 1; throw e; }
   });
-  return { failed: res.failed, posts: fresh.filter((_, i) => ok[i]).map(({ id, title, text, date, c }) => {
-    const t = cleanTitle(title, c.name), tags = tagsFor(title, text, c.topic);
-    return { id: 'v:' + id, kind: 'video', yt: id, title: t, topic: topicFor(tags, c.topic, !!c.mixed), tags, channel: c.name, ...(c.promo && { promo: true }), source: { name: c.name, url: `https://www.youtube.com/shorts/${id}` }, date: iso(date) };
+  return { failed: res.failed, posts: fresh.filter((_, i) => ok[i]).map(({ id, title, text, date, c, pop }) => {
+    const t = cleanTitle(title, c.name), auto = tagsFor(title, text, c.topic), { topic, tags } = labels[id] ? labelled(labels[id]) : { tags: auto, topic: topicFor(auto, c.topic, !!c.mixed) };
+    return { id: 'v:' + id, kind: 'video', yt: id, title: t, topic, tags, channel: c.name, ...(pop && { pop }), ...(c.promo && { promo: true }), source: { name: c.name, url: `https://www.youtube.com/shorts/${id}` }, date: iso(date) };
   }).filter((p) => p.title.length > 7) };
 }
 
@@ -200,12 +218,13 @@ export async function collect(log = console.log, onSaved = () => {}) {
   mkdirSync(dirname(OUT), { recursive: true }); mkdirSync(dirname(STATE), { recursive: true });
   const read = (f, or) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return or; } };
   const old = read(OUT, { posts: [] }), state = { blocked: {}, deep: {}, potd: {}, past: {}, nasa: 0, ...(old.posts.length ? read(STATE, {}) : {}) };
-  const have = new Map(old.posts.filter(keepable).map((p) => [p.id, tidy(p)]));
+  const have = new Map(old.posts.filter(keepable).map((p) => [p.id, tidy(p)])); recheck(have);
   const keep = { news: 21, demo: 150 }, write = (f, d) => { writeFileSync(f + '.tmp', JSON.stringify(d)); renameSync(f + '.tmp', f); };
   const list = () => [...have.values()].filter((p) => !keep[p.kind] || !p.date || Date.now() - Date.parse(p.date) < keep[p.kind] * DAY);
   const save = (done) => { const posts = list(); if (posts.length) { write(OUT, { updated: answered || !old.updated ? new Date().toISOString() : old.updated, posts }); if (done) write(STATE, state); /* only at the end: until then, what it lists as fetched isn't all saved */ } return posts.length; };
   const jobs = { videos, demos, news, pictures, past }, added = {};
-  await Promise.all(Object.entries(jobs).map(async ([name, job]) => {
+  const only = process.env.ONLY?.split(','); // ONLY=videos npm run feed
+  await Promise.all(Object.entries(jobs).filter(([n]) => !only || only.includes(n)).map(async ([name, job]) => {
     const t = Date.now();
     try { const { posts, failed } = await job(have, state); let n = 0; for (const p of posts) if (!have.has(p.id) && keepable(p)) { have.set(p.id, tidy(p)); n++; } added[name] = n; if (n) save(); log(`${name}: ${n} new${failed ? `, ${failed} requests failed` : ''} (${Math.round((Date.now() - t) / 1000)}s)`); }
     catch (e) { added[name] = 0; log(`${name}: skipped, ${e.message}`); }

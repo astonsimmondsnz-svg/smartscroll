@@ -4,7 +4,7 @@ import { PALETTE } from '../lib/cards';
 import { messageById } from '../lib/messages';
 import { checkOnline, feed as ranker, get, getTaste, markSeen, react, save, setCheck, setSettings, share, toast, unreact, useStore } from '../lib/store';
 import { localMD, topicWeight, type Picked } from '../lib/rank';
-import { TOPICS, TOPIC_IDS } from '../lib/topics';
+import { TOPICS, subjectOf, topicsOf, TOPIC_IDS } from '../lib/topics';
 import type { Post } from '../lib/types';
 import { Card } from '../posts/Card';
 import { Demo, News, Past, Picture } from '../posts/Media';
@@ -105,7 +105,7 @@ export function Feed({ list, from = 0, on, onEnd }: { list?: Post[]; from?: numb
   useEffect(() => { if (at > items.length - 1 && items.length) setAt(items.length - 1); }, [items.length, at]);
   const vote = useCallback((p: Post, v: 1 | -1) => {
     let now = 0; if (list) now = react(p, v); else refill(1, () => { now = react(p, v); });
-    if (v === 1) { if (now) toast(`More ${TOPICS[p.topic].name} coming up`); } else if (now) { toast(`Less ${TOPICS[p.topic].name} from now on`, () => { unreact(p.id); toast('Undone'); }); setTimeout(() => 'post' in (itemsRef.current[atRef.current] ?? {}) && (itemsRef.current[atRef.current] as { post: Post }).post === p && go(atRef.current + 1), 500); }
+    if (v === 1) { if (now) toast(`More like this: ${subjectOf(p)}`); } else if (now) { toast(`Less like this: ${subjectOf(p)}`, () => { unreact(p.id); toast('Undone'); }); setTimeout(() => 'post' in (itemsRef.current[atRef.current] ?? {}) && (itemsRef.current[atRef.current] as { post: Post }).post === p && go(atRef.current + 1), 500); }
   }, [list, refill, go]);
 
   useEffect(() => {
@@ -157,7 +157,7 @@ function Dock({ post, onVote, note, onCard }: { post: Post; onVote: (p: Post, v:
       <button className={v === -1 ? 'lit' : ''} aria-pressed={v === -1} aria-label="Less like this" onClick={() => onVote(post, -1)}><Icon name="less" /></button>
       <button className={saved ? 'lit' : ''} aria-pressed={saved} aria-label="Save" onClick={() => save(post)}><Icon name="saved" fill={saved} /></button>
       <button aria-label="Share" onClick={() => share(post)}><Icon name="share" /></button>
-      <span className="note">{note || TOPICS[post.topic].name}</span>
+      <span className="note">{note || topicsOf(post).slice(0, 2).map((t) => TOPICS[t].name).join(' · ')}</span>
       {post.kind === 'video' && <button aria-label={sound ? 'Turn sound off' : 'Turn sound on'} aria-pressed={sound} className={sound ? '' : 'soundoff'} onClick={() => setSettings({ sound: !sound })}><Icon name={sound ? 'sound' : 'mute'} />{!sound && <b>Sound</b>}</button>}
       <a aria-label={`Open the source: ${post.source.name}`} title={post.source.name} href={post.source.url} target="_blank" rel="noreferrer"><Icon name="link" /></a>
     </div>

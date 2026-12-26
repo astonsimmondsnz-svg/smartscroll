@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Feed, tasteFrom, topicWeight, type Reaction } from '../src/lib/rank';
-import { TOPIC_IDS, type Topic } from '../src/lib/topics';
+import { closeness, Feed, tasteFrom, topicWeight, type Reaction } from '../src/lib/rank';
+import { TOPIC_IDS, topicsOf, type Topic } from '../src/lib/topics';
 import type { Kind, Post } from '../src/lib/types';
 
 const rng = (s: number) => () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
@@ -25,7 +25,7 @@ describe('feed', () => {
   });
   it('keeps that variety even for someone who likes every post', () => {
     const f = new Feed(pile(), new Map(), rng(4)), re: Reaction[] = []; let out = 0;
-    for (let i = 0; i < 400; i++) { const x = f.next(tasteFrom(['science'], {}, re))!; if (x.why === 'explore') out++; re.push(like(x.post.topic, x.post.tags)); f.react(1, x.post.topic, x.post.tags); }
+    for (let i = 0; i < 400; i++) { const x = f.next(tasteFrom(['science'], {}, re))!; if (x.why === 'explore') out++; re.push(like(x.post.topic, x.post.tags)); f.react(1, x.post); }
     expect(out / 400).toBeGreaterThan(0.17); expect(out / 400).toBeLessThan(0.28);
   });
   it('gives back posts that were lined up but never shown', () => {
@@ -39,7 +39,7 @@ describe('feed', () => {
   });
   it('mixes kinds close to the plan and never runs four in a row', () => {
     const l = run(new Feed(pile(200), new Map(), rng(5)), 600, []), k = (x: Kind) => l.filter((p) => p.post.kind === x).length / 600;
-    expect(k('video')).toBeGreaterThan(0.36); expect(k('video')).toBeLessThan(0.54); expect(k('card')).toBeGreaterThan(0.17);
+    expect(k('video')).toBeGreaterThan(0.55); expect(k('video')).toBeLessThan(0.74); expect(k('card')).toBeGreaterThan(0.12); expect(k('picture') + k('past')).toBeLessThan(0.08);
     for (let i = 3; i < 600; i++) expect(new Set(l.slice(i - 3, i + 1).map((p) => p.post.kind)).size).toBeGreaterThan(1);
     for (let i = 2; i < 600; i++) expect(new Set(l.slice(i - 2, i + 1).map((p) => p.post.topic)).size).toBeGreaterThan(1);
   });
@@ -47,7 +47,7 @@ describe('feed', () => {
     let before = 0, after = 0, near = 0;
     for (let s = 1; s <= 40; s++) {
       before += share(run(new Feed(pile(), new Map(), rng(s)), 40, ['history', 'nature']), 'space');
-      const f = new Feed(pile(), new Map(), rng(s)); f.react(1, 'space', ['planets']);
+      const f = new Feed(pile(), new Map(), rng(s)); f.react(1, { topic: 'space', tags: ['planets'], title: 'x' });
       const l = run(f, 40, ['history', 'nature'], [like('space', ['planets'])]); after += share(l, 'space'); near += l.slice(0, 8).filter((p) => p.why === 'liked' && p.post.topic === 'space').length;
     }
     expect(near / 40).toBeGreaterThan(0.95); // it arrives soon
@@ -65,5 +65,17 @@ describe('feed', () => {
   it('likes inside a topic favour the narrower subject', () => {
     const l = run(new Feed(pile(), new Map(), rng(8)), 200, ['history'], Array(6).fill(like('history', ['ancient-rome']))).filter((p) => p.post.topic === 'history');
     const rome = l.filter((p) => p.post.tags[0] === 'ancient-rome').length, med = l.filter((p) => p.post.tags[0] === 'medieval').length; expect(rome).toBeGreaterThan(med);
+  });
+  it('liking the Mercury video brings space and Mercury, not just engineering', () => {
+    const v = (id: string, topic: Topic, tags: string[], title: string) => ({ ...pile(1)[0], id, kind: 'video', topic, tags, title, channel: id }) as unknown as Post;
+    const mercury = v('m', 'space', ['planets', 'spacecraft', 'rockets'], 'We’re About to Reach Mercury'), other = v('m2', 'space', ['planets'], 'Mercury has magnetic tornadoes');
+    expect(closeness(mercury, other)).toBeGreaterThan(closeness(mercury, v('x', 'space', ['planets'], 'Rings of Saturn'))); expect(closeness(mercury, v('y', 'engineering', ['flight'], 'How planes brake'))).toBe(0);
+    let hit = 0; for (let s = 1; s <= 20; s++) { const f = new Feed([...pile(20), other], new Map(), rng(s)); f.react(1, mercury); if (run(f, 12, []).some((p) => p.post.id === 'm2')) hit++; }
+    expect(hit).toBeGreaterThan(14);
+  });
+  it('a post about two topics turns up for fans of either', () => {
+    const both = { ...pile(1)[0], id: 'both', kind: 'video', topic: 'space', tags: ['planets', 'machines'], channel: 'z' } as unknown as Post;
+    expect(topicsOf(both)).toEqual(['space', 'engineering']);
+    const t = tasteFrom([], {}, [like('space', ['planets', 'machines'])]); expect(t.topics.space).toBeCloseTo(0.707, 2); expect(t.topics.engineering).toBeCloseTo(0.707, 2);
   });
 });

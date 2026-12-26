@@ -24,7 +24,9 @@ Likes, saved posts and history stay in the browser you use. Use **You > Save a b
 
 ## Changing things
 
-- **Channels:** add or remove a line in `content/channels.json`. The id is the part of a channel's address that starts with `UC`.
+- **Channels:** add or remove a line in `content/channels.json`. The id is the part of a channel's address that starts with `UC`. `mixed` means it covers several subjects; `strict` means only videos whose title says what they explain get in.
+- **Labels:** `content/labels.json` holds subjects chosen by hand for each video, and `"x"` for ones left out. They beat the automatic ones.
+- **Quick refresh:** `ONLY=videos npm run feed` collects only videos.
 - **Check-in messages:** `src/lib/messages.ts`.
 - **What gets left out** (violence, adverts, papers only researchers can read): `scripts/text.mjs`.
 - **Older videos:** a free YouTube key adds each channel's back catalogue. Put `YOUTUBE_API_KEY=...` in a file called `.env`. This hasn't been tried with a real key yet.

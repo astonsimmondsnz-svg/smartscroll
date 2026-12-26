@@ -21,6 +21,8 @@ export const PALETTE: Record<Topic, Palette> = {
   engineering: { bg: '#f4671d', ink: '#1b0b03', pop: '#fff3df', alt: '#0e2c4b', soft: '#d9530f' },
   maths: { bg: '#e9edf3', ink: '#0f1317', pop: '#e6291c', alt: '#1448e8', soft: '#c6cedb' },
   mind: { bg: '#ffb0c6', ink: '#2a0818', pop: '#b0002f', alt: '#4527cf', soft: '#f08cab' },
+  cities: { bg: '#24344d', ink: '#f7f1e3', pop: '#ff8a3d', alt: '#8ec5ff', soft: '#3a4f70' },
+  fitness: { bg: '#7de0c0', ink: '#04211a', pop: '#d4260f', alt: '#1b3fd6', soft: '#57c4a2' },
   world: { bg: '#0a5f68', ink: '#f6faee', pop: '#ffd23f', alt: '#8fe3d4', soft: '#1a7a84' },
 };
 

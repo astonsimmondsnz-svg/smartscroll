@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
-import { SUBTOPICS, TOPICS, TOPIC_IDS, tagName, type Topic } from '../lib/topics';
+import { SUBTOPICS, TOPICS, topicsOf, TOPIC_IDS, tagName, type Topic } from '../lib/topics';
 import type { Post } from '../lib/types';
 import { Icon } from '../ui/icons';
 import { Grid, colours } from '../ui/Tiles';
@@ -25,7 +25,7 @@ export function Explore({ open, topic, setTopic }: { open: Open; topic: Topic | 
 }
 function TopicPage({ topic, back, open }: { topic: Topic; back: () => void; open: Open }) {
   const posts = useStore((s) => s.posts), [tag, setTag] = useState<string | null>(null), [n, setN] = useState(60);
-  const all = useMemo(() => posts.filter((p) => p.topic === topic), [posts, topic]), tags = useMemo(() => Object.entries(SUBTOPICS).filter(([, [t]]) => t === topic).map(([id]) => [id, all.filter((p) => p.tags.includes(id)).length] as const).filter(([, c]) => c >= 3).sort((a, b) => b[1] - a[1]), [all, topic]);
+  const all = useMemo(() => posts.filter((p) => topicsOf(p).includes(topic)), [posts, topic]), tags = useMemo(() => Object.entries(SUBTOPICS).filter(([, [t]]) => t === topic).map(([id]) => [id, all.filter((p) => p.tags.includes(id)).length] as const).filter(([, c]) => c >= 3).sort((a, b) => b[1] - a[1]), [all, topic]);
   const list = useMemo(() => { const l = tag ? all.filter((p) => p.tags.includes(tag)) : all, c = l.filter((p) => p.kind === 'card'), r = l.filter((p) => p.kind !== 'card').sort(newest), out: Post[] = []; r.forEach((p, i) => { if (i % 3 === 0 && c.length) out.push(c.shift()!); out.push(p); }); return [...out, ...c]; }, [all, tag]);
   return <div className="screen"><header className="tophead" style={colours(topic)}><button aria-label="Back" onClick={back}><Icon name="back" /></button><h1>{TOPICS[topic].name}</h1><button className="btn" onClick={() => open(list, 0)}>Scroll these</button></header>
     <div className="chips" role="group" aria-label="Narrow it down"><button aria-pressed={!tag} onClick={() => setTag(null)}>Everything</button>{tags.map(([id]) => <button key={id} aria-pressed={tag === id} onClick={() => { setTag(id); setN(60); }}>{tagName(id)}</button>)}</div>

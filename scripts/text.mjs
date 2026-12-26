@@ -19,7 +19,7 @@ const VIOLENT = /\b(kill(s|ed|ing|ings)?|dead|deadly|deaths?|die[ds]?|dying|stra
 const FAMOUS = /\b(battle of (hastings|marathon|waterloo|trafalgar|agincourt|salamis|thermopylae|actium|gettysburg|midway|britain|stalingrad|cannae|bosworth|gaugamela)|d-day|normandy landings|spartacus|spanish armada|berlin wall|rosetta|christmas truce|emu war|trojan|constantinople|south pole|titanic|vesuvius|pompeii|krakatoa|underground railroad|emancipation|tutankhamun)\b/i;
 export const isViolent = (t) => VIOLENT.test(t) && !FAMOUS.test(t);
 /** Paper titles only a researcher could read. */
-const JARGON = /\b(benchmark\w*|empirical|survey|roadmap|taxonomy|stud(y|ies)|polic(y|ies)|post-training|pre-?training|fine-?tun\w*|reinforcement|rl\w*|mixture-of-experts|moe|latents?|vlas?|vlms?|vae|mllms?|llms?|dits?|jepa|wam|harness\w*|embodied|agentic|hierarchical|distill\w*|denois\w*|tokens?|tokeniz\w*|attention|transformers?|autoregressive|forcing|rollouts?|rewards?|steering|gradients?|activations?|parameters?|conditioned|self-evolving|world[- ](action|model|modeling)s?|egocentric|visuo\w*|zero-shot|few-step|one-step|feed-forward|manifold|quantiz\w*|inference|modalit\w*|spatio\w*|priors?|paradigm|grounding|grounded|alignment|aligned|trajector\w*|scaling|decoupl\w*|disentangl\w*|loop(ed)?|perception|cognition|reasoning|kinematic\w*)\b/gi;
+const JARGON = /\b(benchmark\w*|empirical|survey|roadmap|taxonomy|stud(y|ies)|polic(y|ies)|post-training|pre-?training|fine-?tun\w*|reinforcement|rl\w*|mixture-of-experts|moe|latents?|vlas?|vlms?|vae|mllms?|llms?|dits?|jepa|wam|harness\w*|embodied|agentic|hierarchical|distill\w*|denois\w*|tokens?|tokeniz\w*|attention|transformers?|autoregressive|forcing|rollouts?|rewards?|steering|gradients?|activations?|parameters?|conditioned|self-evolving|world[- ](action|model|modeling)s?|egocentric|visuo\w*|zero-shot|few-step|one-step|feed-forward|manifold|quantiz\w*|inference|modalit\w*|spatio\w*|priors?|paradigm|grounding|grounded|alignment|aligned|trajector\w*|scaling|decoupl\w*|disentangl\w*|loop(ed)?|perception|cognition|reasoning|kinematic\w*|programmatic|typed|training|dexterous|mobile manipulation|whole-body|generalist|end-to-end|sim-to-real|teleoperat\w*|frontier|scalable|unified|foundation|recipe|dynamics|diffusion|autonomous|optimi[sz]\w*|sparse|regularization)\b/gi;
 export const isJargon = (title, votes = 0) => { const n = (title.match(JARGON) ?? []).length; return n > (votes >= 120 ? 1 : 0); };
 const FOREIGN = /(^|\s)(el|los|las|del|una|por|qué|cómo|der|die|und|das|ein|eine|les|des|une|avec|della|gli|para|está|como|conoce)(?=\s|$)/gi;
 export const isForeign = (t) => (t.match(FOREIGN) ?? []).length >= 2 || /[\u0400-\u04ff\u0600-\u06ff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af\u0900-\u097f]/.test(t);
@@ -27,6 +27,7 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function cleanTitle(title, channel) {
   let t = decode(title).replace(/#[\p{L}\p{N}_]+/gu, (m, i, all) => (/[a-z]\s*$/i.test(all.slice(0, i)) && /^\s+[a-z]/.test(all.slice(i + m.length)) ? m.slice(1) : ' '));
   t = t.replace(new RegExp(`\\s*[-|–:]\\s*(${esc(channel)}|${esc(channel.split(' ')[0])}\\b[^|]*)$`, 'i'), '').replace(/\s*\|\s*[^|]{2,40}$/, (m) => (t.length - m.length > 22 ? '' : m));
+  t = t.replace(/\s*\(ep\.? ?\d+\)/i, '');
   t = t.replace(/\s+/g, ' ').replace(/\s+([,.!?])/g, '$1').trim().replace(/[\s|–-]+$/, '');
   const letters = t.replace(/[^a-z]/gi, ''), caps = letters.replace(/[^A-Z]/g, '').length / (letters.length || 1);
   if (caps > 0.7 && letters.length > 12) t = t.toLowerCase().replace(/(^|[.!?] )([a-z])/g, (m) => m.toUpperCase()).replace(/\bi\b/g, 'I');
@@ -61,3 +62,11 @@ export function wanted(p) {
   if (p.kind === 'picture') return !isGrim(p.title + ' ' + p.text);
   return !isGrim(p.title);
 }
+
+/** Videos that are only fun, an advert or a chat about the channel itself. */
+const FLUFF = /\b(first to \d|beat me|win \$|challenge|prank|satisfying|bloopers?|mashup|read[- ]?along|blind ranking|rapid fire|paid content|presented by|wait for i+t|cutest|adorable|pov|grwm|reaction|reacts?|daily wrap|out of context|now on view|fundraiser|hackathon|survey|summit|gifts?|my (business|app|community)|link in description|vision board|resolutions?|meet the team|look like in real life|open days?|first look|highlights video|kickoff|the insane|(is|are) (awesome|crazy|insane)|i (love|can'?t stop)|thor)\b|3 million|!{3}|(?:\p{Extended_Pictographic}.*){2}/iu;
+const EXPLAINS = /\b(how|why|what|where|when|who|which|reasons?|explained|explains|secrets?|works?|meaning|causes?|discover\w*|found|invent\w*|designed|built|origins?|history of|truth|difference|vs|myth|facts?|science of)\b|\?/i;
+/** Whether a video looks like you would learn something. Channels marked strict post a lot of other things, so their titles have to say what they explain. */
+const ADVERT = /#\w*partner\b|#ad\b|paid (partnership|content)|\b(walmart|manychat|in partnership with|thank you .{2,30} for sponsoring)\b|^how \w+ (uses|is testing|scales|built|accelerates)\b|\bin theaters\b|\bpre-?order\b/i;
+const PERSONAL = /\b(my (typical|favou?rite|brother|genius|case|wedding|day)|how i (cured|got|keep)|training with|would you (try|build)|can you (answer|be)|insane lifts|is this bodybuilder|biggest marketing|marketing (team|trend)|outbound|setup guide|is ready|to life with|introducing|partially|having a|what you missed|sneak peek)\b/i;
+export const teaches = (title, strict = false, text = '') => !FLUFF.test(title) && !PERSONAL.test(title) && !ADVERT.test(title + ' ' + text) && (!strict || EXPLAINS.test(title));

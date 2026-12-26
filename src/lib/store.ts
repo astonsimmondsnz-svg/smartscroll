@@ -111,7 +111,7 @@ export function react(p: Post, v: 1 | -1) {
   guard();
   const m = new Map(state.reactions), had = m.get(p.id);
   if (had?.v === v) { m.delete(p.id); db.reactions.delete(p.id).catch(() => {}); }
-  else { const r: Reaction = { id: p.id, v, t: Date.now(), topic: p.topic, tags: p.tags }; m.set(p.id, r); db.reactions.put(r).catch(() => {}); feed.react(v, p.topic, p.tags); }
+  else { const r: Reaction = { id: p.id, v, t: Date.now(), topic: p.topic, tags: p.tags }; m.set(p.id, r); db.reactions.put(r).catch(() => {}); feed.react(v, p); }
   taste = null; set({ reactions: m }); return m.get(p.id)?.v ?? 0;
 }
 export function save(p: Post) {
