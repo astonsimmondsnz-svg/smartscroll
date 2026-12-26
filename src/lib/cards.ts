@@ -1,12 +1,12 @@
 import type { Topic } from './topics';
 /** What a visual card can show. Everything is drawn by code; only stories and comparisons use pictures. */
 export type CardVisual =
-  | { type: 'guess'; options: string[]; answer: number; reveal: string; big?: string }
-  | { type: 'myth'; truth: string }
+  | { type: 'guess'; options: string[]; answer: number; reveal: string; big?: string; art?: string }
+  | { type: 'myth'; truth: string; is?: 'myth' | 'fact' | 'half'; art?: string }
   | { type: 'scale'; mode: 'bars' | 'circles'; unit: string; items: { name: string; value: number; show?: string; hi?: boolean }[] }
   | { type: 'timeline'; events: { at: number; label: string; hi?: boolean; show?: string }[]; gap?: string }
   | { type: 'map'; points: { lat: number; lon: number; label?: string; hi?: boolean; side?: 'l' | 'r' }[]; route?: boolean; box?: [number, number, number, number] }
-  | { type: 'stat'; value: number; decimals?: number; prefix?: string; suffix?: string; dots?: { of: number; on: number; label: string } }
+  | { type: 'stat'; value: number; decimals?: number; prefix?: string; suffix?: string; /** Straight after the number. */ unit?: string; /** A year: no comma. */ year?: boolean; dots?: { of: number; on: number; label: string } }
   | { type: 'compare'; a: { image: string; label: string }; b: { image: string; label: string }; credit: string }
   | { type: 'story'; panels: { image?: string; text: string }[]; credit?: string }
   | { type: 'scene'; scene: string };
@@ -23,3 +23,7 @@ export const PALETTE: Record<Topic, Palette> = {
   mind: { bg: '#ffb0c6', ink: '#2a0818', pop: '#b0002f', alt: '#4527cf', soft: '#f08cab' },
   world: { bg: '#0a5f68', ink: '#f6faee', pop: '#ffd23f', alt: '#8fe3d4', soft: '#1a7a84' },
 };
+
+export const statText = (v: Extract<CardVisual, { type: 'stat' }>) => `${v.prefix ?? ''}${v.year ? v.value : v.value.toLocaleString(undefined, { maximumFractionDigits: v.decimals ?? 0 }).replace('-', '−')}${v.unit ?? ''}`;
+/** Some number cards read on from the number: "99.86%" then "of everything in the solar system". Away from the card, the title needs the number too. */
+export const fullTitle = (p: { title: string; kind: string; visual?: CardVisual }) => (p.visual?.type === 'stat' && /^[a-z]/.test(p.title) ? `${statText(p.visual)} ${p.title}` : p.title);

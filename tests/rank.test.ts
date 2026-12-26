@@ -23,6 +23,11 @@ describe('feed', () => {
   it('keeps about 1 in 5 posts outside the favourites', () => {
     for (const s of [1, 2, 3, 4]) { const l = run(new Feed(pile(), new Map(), rng(s)), 400, ['history', 'space']), out = l.filter((p) => !['history', 'space'].includes(p.post.topic)).length / 400; expect(out).toBeGreaterThan(0.15); expect(out).toBeLessThan(0.27); }
   });
+  it('keeps that variety even for someone who likes every post', () => {
+    const f = new Feed(pile(), new Map(), rng(4)), re: Reaction[] = []; let out = 0;
+    for (let i = 0; i < 400; i++) { const x = f.next(tasteFrom(['science'], {}, re))!; if (x.why === 'explore') out++; re.push(like(x.post.topic, x.post.tags)); f.react(1, x.post.topic, x.post.tags); }
+    expect(out / 400).toBeGreaterThan(0.17); expect(out / 400).toBeLessThan(0.28);
+  });
   it('mixes kinds close to the plan and never runs four in a row', () => {
     const l = run(new Feed(pile(200), new Map(), rng(5)), 600, []), k = (x: Kind) => l.filter((p) => p.post.kind === x).length / 600;
     expect(k('video')).toBeGreaterThan(0.36); expect(k('video')).toBeLessThan(0.54); expect(k('card')).toBeGreaterThan(0.17);

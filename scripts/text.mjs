@@ -8,11 +8,19 @@ export function cut(s, n) {
   const part = s.slice(0, n), end = Math.max(...['. ', '! ', '? ', '.” '].map((e) => part.lastIndexOf(e)));
   return end > n * 0.5 ? part.slice(0, end + 1) : part.slice(0, part.lastIndexOf(' ')).replace(/[,;:–-]+$/, '') + '…';
 }
-const JUNK = /\b(merch|giveaway|discount|coupon|promo code|black friday|cyber monday|gift (guide|card)s?|on sale|tickets?|live ?stream|we'?re live|live!|(official )?trailer|teaser|patreon|book club|q&a|ama|podcast|vlog|day in the life|behind the scenes|subscribers?|subscribe|million(!| subs)|thank you|happy (holidays|new year|birthday|thanksgiving|halloween)|merry|festive|holidays?|christmas|santa|turkey day|valentine\S*|hiring|careers?|internships?|join us|sign up|register now|full video|new video|out now|coming soon|last chance|wait is over|what did you ship|what song|store is|limited edition|jumper|sweater|t-?shirts?|kickstarter|unboxing|deals?|how to watch|quordle|wordle|horoscope|best .{3,40} (of|in) 20\d\d|save \$?\d+|review:|sponsored|webinar|season \d+|ep(isode)?\.? ?\d+|announc(ing|es) .* (hire|partner|appoint)\w*|partners? with|gemini app|ads? in chatgpt|gtc|patrons?|enterprise|webcast|ieee|newsletter|obituary|horror movie|films?|movie|oscars?|netflix|a?i regulations?|founder|valuation|raises \$|copyright|court|trump|congress|senate)\b/i;
-export const isJunk = (title, text = '') => JUNK.test(title) || /#(ad|sponsored)\b/i.test(title + ' ' + text) || title.replace(/#\S+/g, '').trim().length < 8;
+const JUNK = /\b(merch|giveaway|discount|coupon|promo code|black friday|cyber monday|gift (guide|card)s?|on sale|tickets?|live ?stream|we'?re live|live!|(official )?trailer|teaser|patreon|book club|q&a|ama|podcast|vlog|day in the life|behind the scenes|subscribers?|subscribe|million(!| subs)|thank you|happy (holidays|new year|birthday|thanksgiving|halloween)|merry|festive|holidays?|christmas|santa|turkey day|valentine\S*|hiring|careers?|internships?|join us|sign up|register now|full video|new video|out now|coming soon|last chance|wait is over|what did you ship|what song|store is|limited edition|jumper|sweater|t-?shirts?|kickstarter|unboxing|deals?|how to watch|quordle|wordle|horoscope|best .{3,40} (of|in) 20\d\d|save \$?\d+|review:|sponsored|avengers|star wars|post-credits|box office|paywall|webinar|season \d+|ep(isode)?\.? ?\d+|announc(ing|es) .* (hire|partner|appoint)\w*|partners? with|gemini app|ads? in chatgpt|gtc|patrons?|enterprise|webcast|ieee|newsletter|obituary|horror movie|films?|movie|oscars?|netflix|a?i regulations?|founder|valuation|raises \$|copyright|court|trump|congress|senate)\b/i;
+const SHOP = /\breview:|\breview$|^review\b|\bsave \$|\blive!|\b(price|priced|per month|subscription)\b|\$\d+ (off|per)/i;
+export const isJunk = (title, text = '') => JUNK.test(title) || SHOP.test(title) || /#(ad|sponsored)\b/i.test(title + ' ' + text) || title.replace(/#\S+/g, '').trim().length < 8;
 export const isGrim = (t) => /\b(suicide|mass shooting|gunm[ae]n|shot dead|terror\w*|rape\w*|sexual\w*|genocide|massacres?\w*|lynch\w*|bomb(ing|ings|ed)|hijack\w*|murder\w*|serial killer|beheaded|car bomb|stabb\w+|pogrom|ethnic cleansing|nude|naked|corpses?|execut(ed|ion)|holocaust|concentration camp|school shooting|killing (all|\d))\b/i.test(t);
 /** Events that are only names and dates: sport, elections, treaties, crashes. */
 export const isDull = (t, year) => year > 1998 || /\b(fifa|cup|football|cricket|baseball|basketball|hockey|championships?|league|tournament|olympics?|wrestl\w*|grand prix|elected|elections?|referendum|parliament|legislature|prime minister|sworn in|inaugurated|treaty|signed|ceasefire|independence|constitution|coup|protest\w*|demonstrat\w+|strikes?|crash(ed|es)?|derail\w*|collided|tornado|fatally|assassinat\w*|killing|capital of|selected as|premiered|sitcom|album|episode|broadcast|diocese|bishop|archbishop|consecrated|provincial?)\b/i.test(t);
+/** Deaths, attacks and little-known battles. A few battles everyone should know stay in. */
+const VIOLENT = /\b(kill(s|ed|ing|ings)?|dead|deadly|deaths?|die[ds]?|dying|strangl\w*|beaten|wounded|injur\w+|casualt\w+|victims?|mutilat\w*|kidnap\w*|abduct\w*|deport\w*|hostages?|riots?|rioting|lynch\w*|persecut\w*|slaughter\w*|poison(ed|ing)|shot|gunfire|attack(s|ed|ing)?|assault\w*|ambush\w*|troops|forces|soldiers?|army|armies|navy|naval|regiment|brigade|squadron|militia\w*|paramilitar\w*|partisans?|guerrillas?|offensive|invasion|invad\w+|siege|besieg\w+|battles?|warships?|battleships?|frigates?|airstrikes?|shelled|torpedo\w*|surrender\w*|routed|confederate|nazis?|gestapo|rebels?|rebellion|uprising|insurg\w*|casus belli|wars? (began|started|broke)|declared war|opened fire|stormed|ransacked|slavery|slaves?|arrest\w*|convict\w*|prison\w*|disaster|sank|sinking|collision|explosions?|exploded|mudslides?|famine)\b/i;
+const FAMOUS = /\b(battle of (hastings|marathon|waterloo|trafalgar|agincourt|salamis|thermopylae|actium|gettysburg|midway|britain|stalingrad|cannae|bosworth|gaugamela)|d-day|normandy landings|spartacus|spanish armada|berlin wall|rosetta|christmas truce|emu war|trojan|constantinople|south pole|titanic|vesuvius|pompeii|krakatoa|underground railroad|emancipation|tutankhamun)\b/i;
+export const isViolent = (t) => VIOLENT.test(t) && !FAMOUS.test(t);
+/** Paper titles only a researcher could read. */
+const JARGON = /\b(benchmark\w*|empirical|survey|roadmap|taxonomy|stud(y|ies)|polic(y|ies)|post-training|pre-?training|fine-?tun\w*|reinforcement|rl\w*|mixture-of-experts|moe|latents?|vlas?|vlms?|vae|mllms?|llms?|dits?|jepa|wam|harness\w*|embodied|agentic|hierarchical|distill\w*|denois\w*|tokens?|tokeniz\w*|attention|transformers?|autoregressive|forcing|rollouts?|rewards?|steering|gradients?|activations?|parameters?|conditioned|self-evolving|world[- ](action|model|modeling)s?|egocentric|visuo\w*|zero-shot|few-step|one-step|feed-forward|manifold|quantiz\w*|inference|modalit\w*|spatio\w*|priors?|paradigm|grounding|grounded|alignment|aligned|trajector\w*|scaling|decoupl\w*|disentangl\w*|loop(ed)?|perception|cognition|reasoning|kinematic\w*)\b/gi;
+export const isJargon = (title, votes = 0) => { const n = (title.match(JARGON) ?? []).length; return n > (votes >= 120 ? 1 : 0); };
 const FOREIGN = /(^|\s)(el|los|las|del|una|por|qué|cómo|der|die|und|das|ein|eine|les|des|une|avec|della|gli|para|está|como|conoce)(?=\s|$)/gi;
 export const isForeign = (t) => (t.match(FOREIGN) ?? []).length >= 2 || /[\u0400-\u04ff\u0600-\u06ff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af\u0900-\u097f]/.test(t);
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -30,4 +38,25 @@ export function paperText(title, abstract) {
   const s = a.split(/(?<=[a-z0-9)%][.!?])\s+(?=[A-Z])/), i = s.findIndex((x) => /\b(we|this (paper|work|report)|here,? we)\b.{0,40}\b(introduc|present|propos|develop|releas|show|describ|build|study|studies|unveil)/i.test(x));
   const two = [s[Math.max(i, 0)], s[Math.max(i, 0) + 1]].filter(Boolean);
   return { title: plain(title), text: cut(two.join(' ').replace(/^(To (address|bridge|solve|tackle|overcome)[^,]{0,140}, )we /i, 'We ').replace(/^(In this (paper|work|report), |Building on (this|these)[^,]{0,40}, |Motivated by [^,]{0,60}, |Therefore, |Thus, |Hence, |Specifically, )/i, '').replace(/^[a-z]/, (c) => c.toUpperCase()), 380) };
+}
+
+/** NASA's picture of the day arrives wrapped in its web page's menus. */
+export function apod(p) {
+  if (!/^APOD: /.test(p.title)) return p;
+  const text = (p.text.split(/Explanation:\s*/)[1] ?? '').trim();
+  return { ...p, title: p.title.replace(/^APOD: \d{4} \w+ \d+ [–-] /, ''), text: text.length > 60 ? text : 'NASA’s Astronomy Picture of the Day. An astronomer explains what you’re looking at.' };
+}
+/** Small leftovers in picture texts: web addresses, release dates, sentences run together. */
+export function tidy(p) {
+  if (p.kind !== 'picture') return p;
+  const text = p.text.replace(/\s*https?:\/\/\S*/g, '').replace(/^(Release date:?|Image release:?)?\s*([A-Z][a-z]{2,8}\.? \d{1,2}, \d{4})\s+(?=[A-Z])/, '').replace(/([a-z]{3})(The|This|It|In|A) /g, '$1. $2 ').trim();
+  return text === p.text ? p : { ...p, text, title: p.title.replace(/\s*https?:\/\/\S*/g, '') };
+}
+/** The last word on every post, new or already collected. */
+export function wanted(p) {
+  if (p.kind === 'past') return !isGrim(p.title) && !isViolent(p.title);
+  if (p.kind === 'news') return !/\b(brought to you by|sponsored (article|content|post)|paid (post|content))\b/i.test(p.text ?? '') && !/\b(air ?force|missiles?|airspace|military|warplanes?|fighter jets?|weapons?|police|lawsuit|sues)\b/i.test(p.title) && !isJunk(p.title) && !isGrim(p.title) && !/\b(killed|kills|dead|deadly|deaths?|murder\w*|war)\b/i.test(p.title);
+  if (p.kind === 'demo') return !isJargon(p.title, p.votes);
+  if (p.kind === 'picture') return !isGrim(p.title + ' ' + p.text);
+  return !isGrim(p.title);
 }

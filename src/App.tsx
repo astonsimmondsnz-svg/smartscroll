@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useStore } from './lib/store';
+import { get, useStore } from './lib/store';
 import type { Topic } from './lib/topics';
 import type { Post } from './lib/types';
 import { Explore } from './screens/Explore';
@@ -22,6 +22,8 @@ export function App() {
   const open = useCallback((list: Post[], i: number) => { history.pushState({ v: 1 }, ''); setView({ list, i }); }, []);
   const pickTopic = useCallback((t: Topic | null) => { if (t) { history.pushState({ t: 1 }, ''); setTopic(t); } else history.back(); }, []);
   useEffect(() => { const f = () => setView((v) => { if (!v) setTopic(null); return null; }); addEventListener('popstate', f); return () => removeEventListener('popstate', f); }, []);
+  // A link ending in #see=<post ids> opens those posts.
+  useEffect(() => { if (!ready || !started) return; const m = /^#see=(.+)/.exec(location.hash); if (!m) return; const want = decodeURIComponent(m[1]).split(','), list = want.map((id) => get().posts.find((p) => p.id === id)).filter((p) => p !== undefined); history.replaceState(null, '', location.pathname); if (list.length) open(list, 0); }, [ready, started, open]);
   if (!ready) return <div className="boot" aria-label="Loading"><div className="spinner" /></div>;
   if (!started) return <div className="app"><Welcome /></div>;
   const free = phase === 'free' && seen;

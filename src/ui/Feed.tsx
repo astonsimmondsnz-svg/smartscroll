@@ -90,6 +90,9 @@ export function Feed({ list, from = 0, on, onEnd }: { list?: Post[]; from?: numb
     if (soft) { nextSoft.current = soft; bump((x) => x + 1); }
   }, [at]);
 
+  const offline = useStore((s) => s.offline);
+  useEffect(() => { if (offline && !list) setItems((l) => [...l.slice(0, atRef.current + 1), ...make(AHEAD)]); }, [offline]); // eslint-disable-line -- videos waiting further down can't play now
+
   const gone = useCallback((key: string) => { broken.current.add(key); bump((x) => x + 1); }, []);
   useEffect(() => { if (at > items.length - 1 && items.length) setAt(items.length - 1); }, [items.length, at]);
   const vote = useCallback((p: Post, v: 1 | -1) => {

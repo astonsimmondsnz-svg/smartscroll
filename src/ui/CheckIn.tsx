@@ -27,6 +27,6 @@ export function Recap({ min }: { min: number }) {
   const seen = useStore((s) => s.visitSeen), facts = seen.filter((s) => s.learned).slice(-5).reverse(), rest = seen.filter((s) => !s.learned && s.kind !== 'picture').slice(-Math.max(2, 6 - facts.length)).reverse();
   return <div className="recap"><h1>Good call.</h1><p className="sum">{min} {min === 1 ? 'minute' : 'minutes'}, {seen.length} {seen.length === 1 ? 'post' : 'posts'}.</p>
     {!!facts.length && <><h2>You now know</h2><ul className="facts">{facts.map((f) => <li key={f.id}>{f.learned}</li>)}</ul></>}
-    {!!rest.length && <><h2>You also saw</h2><ul>{rest.map((f) => <li key={f.id}>{f.title}<span> {TOPICS[f.topic].name}</span></li>)}</ul></>}
+    {!!rest.length && <><h2>{facts.length ? 'You also saw' : 'You saw'}</h2><ul>{rest.map((f) => <li key={f.id}>{f.title}<span> {TOPICS[f.topic].name}</span></li>)}</ul></>}
     <p className="bye">You can close the app now.</p><button className="quiet" onClick={() => setCheck(comeBack(get().check, Date.now(), limit()))}>Go back in</button></div>;
 }

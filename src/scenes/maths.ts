@@ -21,7 +21,7 @@ const monty: Scene = {
   live: (s) => (s.st === 'choose' ? `Door ${s.open + 1} has a goat. Tap your door to stay, or the other to switch.` : s.st === 'end' ? `${s.win ? 'You won the car!' : 'A goat.'} Tap to play again.` : ''),
 };
 const fourier: Scene = {
-  slider: { min: 1, max: 40, start: 1, step: 1, label: 'Circles added', show: (v) => `${v}` },
+  slider: { min: 1, max: 40, start: 3, step: 1, label: 'Circles added', show: (v) => `${v}` },
   draw(k) { const { c, w, h, C, v, t, s } = k, R = min(w * 0.14, h * 0.2), cx = w * 0.24, cy = h / 2; let x = cx, y = cy; for (let i = 0; i < v; i++) { const n = 2 * i + 1, r = (R * 4) / (PI * n); c.beginPath(); c.arc(x, y, r, 0, TAU); c.strokeStyle = C.alt; c.globalAlpha = 0.45; c.lineWidth = 1.5; c.stroke(); c.globalAlpha = 1; const a = n * t * 1.6, X = x + cos(a) * r, Y = y + sin(a) * r; k.line(x, y, X, Y, C.ink, 1.5); x = X; y = Y; } s.v !== v && ((s.v = v), (s.g = [])); s.g.unshift(y); const x0 = w * 0.5; if (s.g.length > (w - x0) / 1.1) s.g.pop(); k.line(x, y, x0, y, C.pop, 1, [3, 4]); k.path(s.g.map((q: number, i: number) => [x0 + i * 1.1, q]), C.pop, 3); k.dot(x, y, 5, C.pop); },
 };
 const ulam: Scene = {

@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { tagsFor, topicFor } from '../src/lib/topics.ts';
-import { cleanTitle, cut, decode, isDull, isJunk, isGrim, isForeign, paperText, plain } from './text.mjs';
+import { apod, cleanTitle, cut, decode, isDull, isJunk, isGrim, isForeign, paperText, plain, tidy, wanted } from './text.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(root, 'public/feed/feed.json'), STATE = join(root, '.cache/state.json');
@@ -40,11 +40,11 @@ let line = Promise.resolve(), wait = 220;
 async function wiki(url) {
   const turn = line.then(() => new Promise((s) => setTimeout(s, wait)));
   line = turn; await turn;
-  try { return await get(url, { as: 'json', tries: 1 }); } catch (e) { if (e.status === 429) wait = Math.min(wait * 1.6, 3000); throw e; }
+  try { return await get(url, { as: 'json', tries: 1 }); } catch (e) { if (e.status === 429) wait = Math.min(wait * 1.6, 3000); throw e; } finally { wait = Math.max(220, wait * 0.96); }
 }
 const VISUAL = ['image-video-ai', 'robotics'];
 /** Rules can get stricter later, so they are applied to old posts too. */
-const keepable = (p) => (p.kind === 'demo' ? p.tags.some((t) => VISUAL.includes(t)) || p.votes >= 80 : p.kind === 'video' ? !isJunk(p.title) : p.kind === 'news' ? !isJunk(p.title) : p.kind === 'past' ? !isDull(p.title, p.year) && !isGrim(p.title) : true);
+const keepable = (p) => wanted(p) && !/^APOD: /.test(p.title) && (p.kind === 'demo' ? p.tags.some((t) => VISUAL.includes(t)) || p.votes >= 80 : p.kind === 'video' ? !isJunk(p.title) : p.kind === 'past' ? !isDull(p.title, p.year) && !/\.mw-/.test(p.title) : true);
 
 /** Runs a job over a list, a few at a time. A failed item gives null. */
 async function pool(list, n, job) {
@@ -134,6 +134,7 @@ async function news(have) {
   } catch { /* the news feeds still count */ }
   const seen = new Set(), fresh = [...res.flat().filter(Boolean), ...hn].filter((n) => { const k = n.title.toLowerCase().slice(0, 60); return !seen.has(k) && seen.add(k) && !have.has('n:' + n.url); });
   const posts = await pool(fresh, 8, async (n) => {
+    n = apod(n);
     if (!n.image || n.text.length < 50 || /space\.com|livescience|smithsonian|atlasobscura/.test(n.url) && !n.image) { const o = await og(n.url); n.image = o.image || n.image; if (n.text.length < 50) n.text = plain(o.text); }
     if (!/^https?:/.test(n.image) || n.text.length < 40 || /\.svg|pixel|1x1|feedburner/i.test(n.image)) return null;
     const tags = tagsFor(n.title, n.text, n.topic);
@@ -197,11 +198,11 @@ export async function collect(log = console.log) {
   mkdirSync(dirname(OUT), { recursive: true }); mkdirSync(dirname(STATE), { recursive: true });
   const read = (f, or) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return or; } };
   const old = read(OUT, { posts: [] }), state = { blocked: {}, deep: {}, potd: {}, past: {}, nasa: 0, ...(old.posts.length ? read(STATE, {}) : {}) };
-  const have = new Map(old.posts.filter(keepable).map((p) => [p.id, p]));
+  const have = new Map(old.posts.filter(keepable).map((p) => [p.id, tidy(p)]));
   const jobs = { videos, demos, news, pictures, past }, added = {};
   await Promise.all(Object.entries(jobs).map(async ([name, job]) => {
     const t = Date.now();
-    try { const { posts, failed } = await job(have, state); let n = 0; for (const p of posts) if (!have.has(p.id) && keepable(p)) { have.set(p.id, p); n++; } added[name] = n; log(`${name}: ${n} new${failed ? `, ${failed} requests failed` : ''} (${Math.round((Date.now() - t) / 1000)}s)`); }
+    try { const { posts, failed } = await job(have, state); let n = 0; for (const p of posts) if (!have.has(p.id) && keepable(p)) { have.set(p.id, tidy(p)); n++; } added[name] = n; log(`${name}: ${n} new${failed ? `, ${failed} requests failed` : ''} (${Math.round((Date.now() - t) / 1000)}s)`); }
     catch (e) { added[name] = 0; log(`${name}: skipped, ${e.message}`); }
   }));
   const keep = { news: 21, demo: 150 };

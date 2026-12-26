@@ -38,7 +38,7 @@ const string: Scene = {
 };
 const noise: Scene = {
   slider: { min: 0, max: 180, start: 0, step: 1, label: 'Shift the second sound', show: (v) => `${v}°` },
-  draw(k) { const { w, h, C, v, t } = k, a = (v * PI) / 180, A = h * 0.1, wv = (y: number, f: (x: number) => number, col: string, W: number) => k.path(Array.from({ length: 140 }, (_, i) => [(i / 139) * w, y - f((i / 139) * 5 * PI + t * 3) * A]), col, W); k.text('Outside noise', 0, 12, { align: 'left', size: 13 }); wv(h * 0.2, sin, C.ink, 3); k.text('Your headphones', 0, h * 0.36, { align: 'left', size: 13 }); wv(h * 0.5, (x) => sin(x + a), C.alt, 3); k.text('What you hear', 0, h * 0.65, { align: 'left', size: 13 }); wv(h * 0.82, (x) => (sin(x) + sin(x + a)) * 0.95, C.pop, 5); },
+  draw(k) { const { w, h, C, v, t } = k, a = (v * PI) / 180, A = h * 0.075, wv = (y: number, f: (x: number) => number, col: string, W: number) => k.path(Array.from({ length: 140 }, (_, i) => [(i / 139) * w, y - f((i / 139) * 5 * PI + t * 3) * A]), col, W); k.text('Outside noise', 0, 12, { align: 'left', size: 13 }); wv(h * 0.18, sin, C.ink, 3); k.text('Your headphones', 0, h * 0.33, { align: 'left', size: 13 }); wv(h * 0.47, (x) => sin(x + a), C.alt, 3); k.text('What you hear', 0, h * 0.62, { align: 'left', size: 13 }); wv(h * 0.83, (x) => (sin(x) + sin(x + a)) * 0.95, C.pop, 5); },
   live: (_, v) => { const A = 2 * abs(cos((v * PI) / 360)); return A < 0.02 ? 'Silence: the two cancel out' : A > 1 ? `${A.toFixed(1)} times as big` : `Down to ${Math.round(A * 100)}%`; },
 };
 export default { doppler, slits, refract, pendulums, gas, decay, string, noise } as Record<string, Scene>;

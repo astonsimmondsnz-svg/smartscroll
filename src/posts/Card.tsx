@@ -11,7 +11,7 @@ type V<T extends CardVisual['type']> = Extract<CardVisual, { type: T }>;
 export function Card({ post, active }: { post: CardPost; active: boolean }) {
   const v = post.visual, [open, setOpen] = useState(false), hides = v.type === 'guess' || v.type === 'myth';
   return (
-    <article className={`card v-${v.type}`}>
+    <article className={`card v-${v.type}${v.type === 'stat' && /^[a-z]/.test(post.title) ? ' after' : ''}`}>
       {v.type === 'myth' && <p className="tag">Myth or fact?</p>}
       <h2 className={post.title.length > 70 ? 'long' : ''}>{v.type === 'myth' ? `“${post.title}”` : post.title}</h2>
       <div className="visual">
@@ -37,16 +37,18 @@ function useGrow(active: boolean, ms = 1100) {
 }
 function Guess({ v, onDone }: { v: V<'guess'>; onDone: () => void }) {
   const [pick, setPick] = useState<number | null>(null), done = pick !== null;
-  return <div className="guess">{v.big && <p className="bigmark" aria-hidden="true">{v.big}</p>}<div className="options">{v.options.map((o, i) => <button key={o} disabled={done} className={done ? (i === v.answer ? 'right' : i === pick ? 'wrong' : 'other') : ''} onClick={() => { setPick(i); onDone(); }}><span>{o}</span>{done && i === v.answer && <Icon name="check" />}{done && i === pick && i !== v.answer && <Icon name="close" />}</button>)}</div>{done && <p className="reveal rise" role="status"><b>{pick === v.answer ? 'Yes. ' : 'Not quite. '}</b>{v.reveal}</p>}</div>;
+  return <div className="guess">{v.big ? <p className="bigmark" aria-hidden="true">{v.big}</p> : v.art && <p className={'art' + (done ? ' small' : '')} aria-hidden="true">{v.art}</p>}<div className="options">{v.options.map((o, i) => <button key={o} disabled={done} className={done ? (i === v.answer ? 'right' : i === pick ? 'wrong' : 'other') : ''} onClick={() => { setPick(i); onDone(); }}><span>{o}</span>{done && i === v.answer && <Icon name="check" />}{done && i === pick && i !== v.answer && <Icon name="close" />}</button>)}</div>{done && <p className="reveal rise" role="status"><b>{pick === v.answer ? 'Yes. ' : 'Not quite. '}</b>{v.reveal}</p>}</div>;
 }
 function Myth({ v, open, onOpen }: { v: V<'myth'>; open: boolean; onOpen: () => void }) {
-  return <div className={'myth' + (open ? ' open' : '')}>{open ? <p className="truth rise" role="status">{v.truth}</p> : <button className="act" onClick={onOpen}>Show me</button>}</div>;
+  const [said, setSaid] = useState<'myth' | 'fact'>('myth'), is = v.is ?? 'myth', right = said === is;
+  if (open) return <div className="myth open"><p className="verdict rise">{is === 'half' ? 'A bit of both' : `${right ? 'Right, it’s' : 'Actually, it’s'} a ${is}`}</p><p className="truth rise" role="status">{v.truth}</p></div>;
+  return <div className="myth">{v.art && <p className="art" aria-hidden="true">{v.art}</p>}<div className="pair">{(['myth', 'fact'] as const).map((x) => <button key={x} onClick={() => { setSaid(x); onOpen(); }}>{x === 'myth' ? 'Myth' : 'Fact'}</button>)}</div></div>;
 }
 function Scale({ v, active }: { v: V<'scale'>; active: boolean }) {
   const k = useGrow(active), max = Math.max(...v.items.map((i) => i.value)), show = (i: (typeof v.items)[0]) => i.show ?? `${i.value.toLocaleString()} ${v.unit}`;
   if (v.mode === 'circles') {
     const items = [...v.items].sort((a, b) => b.value - a.value), R = 150;
-    return <svg className="circles" viewBox="-160 -316 320 330" role="img" aria-label={items.map((i) => `${i.name}: ${show(i)}`).join(', ')}>{items.map((i, n) => { const r = Math.max(1.2, R * (i.value / max) * k); return <circle key={i.name} cx={0} cy={-r} r={r} fill={i.hi ? 'var(--c-pop)' : n % 2 ? 'var(--c-alt)' : 'var(--c-soft)'} />; })}</svg>;
+    return <div className="circlewrap"><svg className="circles" viewBox="-160 -316 320 330" role="img" aria-label={items.map((i) => `${i.name}: ${show(i)}`).join(', ')}>{items.map((i, n) => { const r = Math.max(1.2, R * (i.value / max) * k); return <circle key={i.name} cx={0} cy={-r} r={r} fill={i.hi ? 'var(--c-pop)' : n % 2 ? 'var(--c-alt)' : 'var(--c-soft)'} />; })}</svg><ul>{items.map((i, n) => <li key={i.name}><i style={{ background: i.hi ? 'var(--c-pop)' : n % 2 ? 'var(--c-alt)' : 'var(--c-soft)' }} />{i.name}<b>{show(i)}</b></li>)}</ul></div>;
   }
   return <div className="bars" role="img" aria-label={v.items.map((i) => `${i.name}: ${show(i)}`).join(', ')}>{v.items.map((i) => <div key={i.name} className={i.hi ? 'hi' : ''}><p><span>{i.name}</span><b>{show(i)}</b></p><i style={{ width: `${Math.max(0.6, (i.value / max) * 100 * k)}%` }} /></div>)}</div>;
 }
@@ -69,9 +71,9 @@ function WorldMap({ v, active }: { v: V<'map'>; active: boolean }) {
   </svg>;
 }
 function Stat({ v, active }: { v: V<'stat'>; active: boolean }) {
-  const k = useGrow(active, 1300), n = v.value * k, s = n.toLocaleString(undefined, { minimumFractionDigits: v.decimals ?? 0, maximumFractionDigits: v.decimals ?? 0 }), full = v.value.toLocaleString(undefined, { maximumFractionDigits: v.decimals ?? 0 });
-  const len = (v.prefix ?? '').length + full.length;
-  return <div className="stat"><p className="num" style={{ fontSize: `min(${Math.min(46, 170 / Math.max(3, len))}cqw, 34cqh)` }} aria-label={`${v.prefix ?? ''}${full} ${v.suffix ?? ''}`}>{v.prefix}{s}</p>{v.suffix && <p className="unit">{v.suffix}</p>}{v.dots && <><div className="dots" style={{ gridTemplateColumns: `repeat(${v.dots.of <= 10 ? v.dots.of : v.dots.of <= 50 ? 10 : 20}, 1fr)` }} aria-hidden="true">{Array.from({ length: v.dots.of }, (_, i) => <i key={i} className={i < v.dots!.on * k ? 'on' : ''} />)}</div><p className="key">{v.dots.label}</p></>}</div>;
+  const k = useGrow(active, 1300), n = v.value * k, s = v.year ? String(Math.round(n)) : n.toLocaleString(undefined, { minimumFractionDigits: v.decimals ?? 0, maximumFractionDigits: v.decimals ?? 0 }), full = v.value.toLocaleString(undefined, { maximumFractionDigits: v.decimals ?? 0 });
+  const len = (v.prefix ?? '').length + full.length + (v.unit === '%' ? 2 : (v.unit ?? '').length);
+  return <div className="stat"><p className="num" style={{ fontSize: `min(${Math.min(74, 168 / Math.max(2, len - (v.decimals || full.includes(',') ? 0.6 : 0)))}cqw, ${v.dots ? 34 : 62}cqh)` }} aria-label={`${v.prefix ?? ''}${full}${v.unit ?? ''} ${v.suffix ?? ''}`}>{v.prefix}{s.replace('-', '−')}{v.unit}</p>{v.suffix && <p className="unit">{v.suffix}</p>}{v.dots && <><div className="dots" style={{ gridTemplateColumns: `repeat(${v.dots.of <= 10 ? v.dots.of : v.dots.of <= 50 ? 10 : 20}, 1fr)` }} aria-hidden="true">{Array.from({ length: v.dots.of }, (_, i) => <i key={i} className={i < v.dots!.on * k ? 'on' : ''} />)}</div><p className="key">{v.dots.label}</p></>}</div>;
 }
 function Compare({ v }: { v: V<'compare'> }) {
   const [x, setX] = useState(50);

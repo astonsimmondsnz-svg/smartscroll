@@ -1,0 +1,3 @@
+/** The big picture on quiz and myth cards. */
+export const ART: Record<string, string> = { venusday: '🪐', footprints: '👣', starlight: '🌌', deepblue: '♟️', turing: '🎭', oxford: '🎓', shortwar: '⏱️', tutfood: '🏺', samuraifax: '📠', helium: '☀️', atomempty: '⚛️', octopus: '🐙', treesstars: '🌳', wombat: '🧊', wrightlen: '🛩️', titanium: '⛽', velcro: '🐕', uranium: '☢️', cards52: '♠️', coin: '🪙', graham: '🗺️', bones: '🦴', russia: '🕐', poverty: '🌍', canadalakes: '🏞️', okinawa: '🔤',
+  spacesilent: '🕳️', turk: '🤖', bug: '🐛', mammoth: '🦣', vikinghelmet: '⚔️', chinawall: '🧱', glassflow: '🪟', lightningtwice: '🌩️', bananas: '🍌', hotwater: '💎', alchemy: '🥇', goldfish: '🐟', sharks: '🦈', eiffel: '🗼', '999': '🔢', tenpercent: '🧠', taste: '👅', placebo: '💊', chinatz: '🕙', pacific: '🌊' };

@@ -5,6 +5,7 @@ import { Feed, tasteFrom, type Reaction, type Taste } from './rank';
 import { TOPIC_IDS, type Topic } from './topics';
 import type { Kind, Post } from './types';
 import { CARDS } from '../../content/cards';
+import { fullTitle } from './cards';
 
 export interface Seen { id: string; t: number; title: string; topic: Topic; kind: Kind; learned?: string }
 export interface Saved { id: string; t: number; post: Post }
@@ -32,12 +33,18 @@ let taste: Taste | null = null;
 export const getTaste = () => (taste ??= tasteFrom(state.settings.picks, state.settings.mix, [...state.reactions.values()].sort((a, b) => a.t - b.t)));
 const live = () => new Map(state.seen);
 
+/** With no internet only the drawn cards work, so the feed uses just those. */
+const pool = () => (state.offline ? CARDS.filter((c) => c.visual.type !== 'story') : state.posts);
+function setOffline(offline: boolean) { if (offline === state.offline) return; set({ offline }); feed?.setPool(pool()); }
+const reach = () => fetch('https://www.youtube.com/generate_204', { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(4000) }).then(() => true, () => false);
+/** The browser often says it's online when it isn't, so this asks. */
+async function checkOnline() { setOffline(!navigator.onLine || !(await reach())); }
 async function loadFeed(): Promise<boolean> {
   try {
     const r = await fetch('./feed/feed.json', { cache: 'no-cache' }); if (!r.ok) throw 0;
     const d = (await r.json()) as { updated: string; posts: Post[] };
-    if (d.updated !== state.updated) { set({ posts: [...CARDS, ...d.posts], updated: d.updated }); feed?.setPool(state.posts); }
-    return true;
+    if (d.updated !== state.updated) { set({ posts: [...CARDS, ...d.posts], updated: d.updated }); feed?.setPool(pool()); }
+    return !r.headers.has('x-saved');
   } catch { if (!state.posts.length) set({ posts: CARDS }); return false; }
 }
 export async function start() {
@@ -45,10 +52,11 @@ export async function start() {
     const [seen, saved, reactions, days] = await Promise.all([db.seen.toArray(), db.saved.toArray(), db.reactions.toArray(), db.days.toArray()]);
     set({ seen: new Map(seen.map((s) => [s.id, s.t])), saved: new Map(saved.map((s) => [s.id, s])), reactions: new Map(reactions.map((r) => [r.id, r])), days: new Map(days.map((d) => [d.day, d])), visitSeen: seen.filter((s) => s.t >= state.check.visitStart).sort((a, b) => a.t - b.t) });
   } catch { /* private window without storage: the app still works for this visit */ }
-  await loadFeed();
-  feed = new Feed(state.posts, live());
-  set({ ready: true, offline: !navigator.onLine });
-  addEventListener('online', () => set({ offline: false })); addEventListener('offline', () => set({ offline: true }));
+  if (!(await loadFeed()) || !navigator.onLine) await checkOnline();
+  feed = new Feed(pool(), live());
+  set({ ready: true });
+  addEventListener('online', () => { void checkOnline(); void loadFeed(); }); addEventListener('offline', () => setOffline(true));
+  setInterval(() => { if (state.offline && document.visibilityState === 'visible') void checkOnline(); }, 15e3);
   const beat = () => {
     const on = document.visibilityState === 'visible' && state.settings.started;
     // Read what is saved first, so two open tabs share one clock.
@@ -71,7 +79,7 @@ function addDay(f: (d: Day) => Day) {
 }
 /** Called once a post has been on screen long enough to count. */
 export function markSeen(p: Post) {
-  const s: Seen = { id: p.id, t: Date.now(), title: p.title, topic: p.topic, kind: p.kind, ...(p.kind === 'card' && { learned: p.learned }) };
+  const s: Seen = { id: p.id, t: Date.now(), title: fullTitle(p), topic: p.topic, kind: p.kind, ...(p.kind === 'card' && { learned: p.learned }) };
   if (!state.visitSeen.some((x) => x.id === p.id)) { addDay((d) => ({ ...d, posts: d.posts + 1, topics: { ...d.topics, [p.topic]: (d.topics[p.topic] ?? 0) + 1 } })); state.visitSeen = [...state.visitSeen, s]; }
   state.seen.set(p.id, s.t); db.seen.put(s).catch(() => {});
 }
@@ -91,8 +99,8 @@ export function save(p: Post) {
   set({ saved: m });
 }
 export async function share(p: Post) {
-  const url = p.source.url, data = { title: p.title, text: p.title, url };
-  try { if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share(data); else { await navigator.clipboard.writeText(`${p.title}\n${url}`); toast('Link copied'); } } catch (e) { if ((e as Error).name !== 'AbortError') toast('Couldn’t copy the link'); }
+  const url = p.source.url, title = fullTitle(p), data = { title, text: title, url };
+  try { if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share(data); else { await navigator.clipboard.writeText(`${title}\n${url}`); toast('Link copied'); } } catch (e) { if ((e as Error).name !== 'AbortError') toast('Couldn’t copy the link'); }
 }
 
 export async function backup() {

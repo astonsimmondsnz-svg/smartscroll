@@ -1,5 +1,5 @@
-import type { Kind, Post } from './types';
-import { TOPIC_IDS, type Topic } from './topics';
+import type { Kind, Post } from './types.ts';
+import { TOPIC_IDS, type Topic } from './topics.ts';
 
 export interface Reaction { id: string; v: 1 | -1; t: number; topic: Topic; tags: string[] }
 export interface Taste { picks: Topic[]; /** The person's own sliders, 0 to 2. */ mix: Partial<Record<Topic, number>>; topics: Partial<Record<Topic, number>>; tags: Record<string, number> }
@@ -56,7 +56,8 @@ export class Feed {
   private why: Pick['why'][] = [];
   private echoes: Echo[] = [];
   private lists = new Map<string, Post[]>();
-  constructor(private pool: Post[], private seen: Map<string, number>, private rng: () => number = Math.random) { this.setPool(pool); }
+  private pool: Post[]; private seen: Map<string, number>; private rng: () => number;
+  constructor(pool: Post[], seen: Map<string, number>, rng: () => number = Math.random) { this.pool = pool; this.seen = seen; this.rng = rng; this.setPool(pool); }
   setPool(pool: Post[]) {
     this.pool = pool; this.lists.clear();
     for (const p of pool) { const k = p.topic + p.kind, l = this.lists.get(k); if (l) l.push(p); else this.lists.set(k, [p]); }
@@ -82,8 +83,9 @@ export class Feed {
     for (const e of this.echoes) e.in--;
     const due = this.echoes.findIndex((e) => e.in <= 0 && open.includes(e.topic));
     const since = [...this.why].reverse().findIndex((w) => w === 'explore'), gap = since < 0 ? this.why.length : since;
-    if (due >= 0) { const [e] = this.echoes.splice(due, 1); topic = e.topic; tag = e.tag; why = 'liked'; }
-    else if (gap >= 6 || (gap >= 2 && rng() < 0.36)) { const from = others.length ? others : favOpen.length ? favOpen : open; topic = draw(from, (t) => Math.sqrt(topicWeight(taste, t)), rng); why = 'explore'; }
+    // Variety goes first. Otherwise someone who likes everything would only get more of the same.
+    if (gap >= 6 || (gap >= 2 && rng() < 0.36)) { const from = others.length ? others : favOpen.length ? favOpen : open; topic = draw(from, (t) => Math.sqrt(topicWeight(taste, t)), rng); why = 'explore'; }
+    else if (due >= 0) { const [e] = this.echoes.splice(due, 1); topic = e.topic; tag = e.tag; why = 'liked'; }
     topic ??= draw(favOpen.length ? favOpen : open, (t) => topicWeight(taste, t) * (tail.includes(t) && fav.length > 2 ? 0.45 : 1), rng) ?? open[0];
 
     // Kinds that have come up less than they should are more likely now.
