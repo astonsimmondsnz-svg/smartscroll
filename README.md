@@ -29,7 +29,7 @@ Likes, saved posts and history stay in the browser you use. Use **You > Save a b
 - **Quick refresh:** `ONLY=videos npm run feed` collects only videos.
 - **Check-in messages:** `src/lib/messages.ts`.
 - **What gets left out** (violence, adverts, papers only researchers can read): `scripts/text.mjs`.
-- **Older videos:** a free YouTube key adds each channel's back catalogue. Put `YOUTUBE_API_KEY=...` in a file called `.env`. This hasn't been tried with a real key yet.
+- **Older videos:** a free YouTube key adds each channel's back catalogue. Put `YOUTUBE_API_KEY=...` in a file called `.env`.
 
 ## Checks
 
