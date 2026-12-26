@@ -1,0 +1,39 @@
+{
+  "name": "smartscroll",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "feed": "node scripts/fetch-feed.mjs",
+    "check:cards": "node scripts/check-cards.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^6.0.0",
+    "@fontsource-variable/instrument-sans": "^6.0.0",
+    "dexie": "^4.4.7",
+    "dexie-react-hooks": "^4.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "autoprefixer": "^10.7.1",
+    "fake-indexeddb": "^6.2.9",
+    "fast-xml-parser": "^5.12.2",
+    "playwright": "^1.66.0",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^3.4.19",
+    "topojson-client": "^3.1.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "world-atlas": "^2.0.2"
+  }
+}

@@ -1,0 +1,6 @@
+/** Finds the lead picture of each Wikipedia article named by pic('...') in the cards. Only looks up ones it doesn't have. */
+import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
+const F = 'content/cards/pics.json', have = existsSync(F) ? JSON.parse(readFileSync(F, 'utf8')) : {}, need = new Set(readdirSync('content/cards').filter((f) => f.endsWith('.ts')).flatMap((f) => [...readFileSync('content/cards/' + f, 'utf8').matchAll(/image: pic\('([^']+)'\)/g)].map((m) => m[1])));
+const t = [...need].filter((n) => !have[n]);
+for (let i = 0; i < t.length; i += 40) { const r = await fetch(`https://en.wikipedia.org/w/api.php?action=query&format=json&redirects=1&prop=pageimages&piprop=thumbnail|name&pithumbsize=960&titles=${encodeURIComponent(t.slice(i, i + 40).join('|'))}`, { headers: { 'user-agent': 'SmartScrollFeed/0.1 (personal feed reader)' } }); if (!r.ok) throw new Error(r.status); const q = (await r.json()).query, back = Object.fromEntries((q.redirects ?? []).map((x) => [x.to, x.from])); for (const p of Object.values(q.pages)) if (p.thumbnail) { have[back[p.title] ?? p.title] = p.thumbnail.source; console.log(p.title, p.pageimage, p.thumbnail.width, p.thumbnail.height); } else console.log('NO PICTURE', p.title); }
+writeFileSync(F, JSON.stringify(have, null, 1));

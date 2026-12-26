@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { Feed, tasteFrom, topicWeight, type Reaction } from '../src/lib/rank';
+import { TOPIC_IDS, type Topic } from '../src/lib/topics';
+import type { Kind, Post } from '../src/lib/types';
+
+const rng = (s: number) => () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+const tagsOf: Partial<Record<Topic, string[]>> = { history: ['ancient-rome', 'medieval', 'ancient-egypt'], space: ['planets', 'black-holes'] };
+function pile(each = 60): Post[] {
+  const kinds: Kind[] = ['video', 'card', 'news', 'picture', 'past', 'demo'], out: Post[] = [];
+  for (const topic of TOPIC_IDS) for (const kind of kinds) { if (kind === 'demo' && topic !== 'ai') continue; for (let i = 0; i < each; i++) out.push({ id: `${topic}:${kind}:${i}`, kind, topic, tags: [tagsOf[topic]?.[i % tagsOf[topic]!.length] ?? topic + (i % 4)], title: 'x', text: '', channel: 'c' + (i % 9), source: { name: 's' + (i % 9), url: '' }, date: new Date().toISOString(), votes: 20, md: '01-01', visual: { type: ['guess', 'scale', 'scene'][i % 3] } } as unknown as Post); }
+  return out;
+}
+const run = (f: Feed, n: number, picks: Topic[], reactions: Reaction[] = []) => Array.from({ length: n }, () => f.next(tasteFrom(picks, {}, reactions))!);
+const share = (l: { post: Post }[], t: Topic) => l.filter((p) => p.post.topic === t).length / l.length;
+const like = (topic: Topic, tags: string[], v: 1 | -1 = 1): Reaction => ({ id: 'x', v, t: 0, topic, tags });
+
+describe('feed', () => {
+  it('never repeats while there is something new, then marks repeats', () => {
+    const f = new Feed(pile(4), new Map(), rng(1)), total = pile(4).length, l = run(f, total + 5, []);
+    expect(new Set(l.slice(0, total).map((p) => p.post.id)).size).toBe(total);
+    expect(l.slice(0, total).some((p) => p.repeat)).toBe(false); expect(l.slice(total).every((p) => p.repeat)).toBe(true);
+  });
+  it('keeps about 1 in 5 posts outside the favourites', () => {
+    for (const s of [1, 2, 3, 4]) { const l = run(new Feed(pile(), new Map(), rng(s)), 400, ['history', 'space']), out = l.filter((p) => !['history', 'space'].includes(p.post.topic)).length / 400; expect(out).toBeGreaterThan(0.15); expect(out).toBeLessThan(0.27); }
+  });
+  it('mixes kinds close to the plan and never runs four in a row', () => {
+    const l = run(new Feed(pile(200), new Map(), rng(5)), 600, []), k = (x: Kind) => l.filter((p) => p.post.kind === x).length / 600;
+    expect(k('video')).toBeGreaterThan(0.36); expect(k('video')).toBeLessThan(0.54); expect(k('card')).toBeGreaterThan(0.17);
+    for (let i = 3; i < 600; i++) expect(new Set(l.slice(i - 3, i + 1).map((p) => p.post.kind)).size).toBeGreaterThan(1);
+    for (let i = 2; i < 600; i++) expect(new Set(l.slice(i - 2, i + 1).map((p) => p.post.topic)).size).toBeGreaterThan(1);
+  });
+  it('one space like gives a history fan about one more space post, not a new feed', () => {
+    let before = 0, after = 0, near = 0;
+    for (let s = 1; s <= 40; s++) {
+      before += share(run(new Feed(pile(), new Map(), rng(s)), 40, ['history', 'nature']), 'space');
+      const f = new Feed(pile(), new Map(), rng(s)); f.react(1, 'space', ['planets']);
+      const l = run(f, 40, ['history', 'nature'], [like('space', ['planets'])]); after += share(l, 'space'); near += l.slice(0, 8).filter((p) => p.why === 'liked' && p.post.topic === 'space').length;
+    }
+    expect(near / 40).toBeGreaterThan(0.95); // it arrives soon
+    const extra = ((after - before) / 40) * 40; expect(extra).toBeGreaterThan(0.4); expect(extra).toBeLessThan(2.2);
+  });
+  it('many likes do shift the feed, and dislikes push it down', () => {
+    const none = tasteFrom(['history'], {}, []), many = tasteFrom(['history'], {}, Array(12).fill(like('space', ['planets'])));
+    expect(topicWeight(many, 'space')).toBeGreaterThan(topicWeight(none, 'space') * 2.5);
+    const hate = tasteFrom([], {}, Array(8).fill(like('maths', ['maths0'], -1)));
+    const l = Array.from({ length: 300 }, ((f) => () => f.next(hate)!)(new Feed(pile(), new Map(), rng(9)))); expect(share(l, 'maths')).toBeLessThan(0.08);
+  });
+  it('a topic turned down to zero never shows', () => {
+    const f = new Feed(pile(), new Map(), rng(3)), t = tasteFrom([], { mind: 0 }, []); for (let i = 0; i < 300; i++) expect(f.next(t)!.post.topic).not.toBe('mind');
+  });
+  it('likes inside a topic favour the narrower subject', () => {
+    const l = run(new Feed(pile(), new Map(), rng(8)), 200, ['history'], Array(6).fill(like('history', ['ancient-rome']))).filter((p) => p.post.topic === 'history');
+    const rome = l.filter((p) => p.post.tags[0] === 'ancient-rome').length, med = l.filter((p) => p.post.tags[0] === 'medieval').length; expect(rome).toBeGreaterThan(med);
+  });
+});
