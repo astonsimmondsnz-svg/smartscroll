@@ -15,6 +15,8 @@ describe('what gets into the feed', () => {
     expect(isJargon('Hierarchical Visuo-Tactile World Action Models')).toBe(true); expect(isJargon('PoolBot: A Humanoid Robot for Playing Complete Racks of Pool')).toBe(false);
   });
   it('tidies picture texts', () => {
+    expect(tidy(post('news', 'T', { text: 'A company released a small open model for office work. The article T appeared first on The Decoder .' })).text).toBe('A company released a small open model for office work.');
+    expect(tidy(post('picture', 'W', { text: 'A stained-glass window in a church. Today is the Feast of something.' })).text).toBe('A stained-glass window in a church.');
     expect(tidy(post('picture', 'Comet', { text: 'Release date Dec. 30, 2009 In the remnant, a fireball. https://example.org/PIA23' })).text).toBe('In the remnant, a fireball.');
     expect(wanted(post('news', 'How robots move', { text: 'This article is brought to you by a company.' }))).toBe(false);
   });

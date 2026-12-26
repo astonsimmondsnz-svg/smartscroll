@@ -48,8 +48,9 @@ export function apod(p) {
 }
 /** Small leftovers in picture texts: web addresses, release dates, sentences run together. */
 export function tidy(p) {
+  if (p.kind === 'news') { const text = p.text.replace(/\s*The (post|article) .{5,220} appeared first on .*$/s, '').trim(); return text === p.text || text.length < 40 ? p : { ...p, text }; }
   if (p.kind !== 'picture') return p;
-  const text = p.text.replace(/\s*https?:\/\/\S*/g, '').replace(/^(Release date:?|Image release:?)?\s*([A-Z][a-z]{2,8}\.? \d{1,2}, \d{4})\s+(?=[A-Z])/, '').replace(/([a-z]{3})(The|This|It|In|A) /g, '$1. $2 ').trim();
+  const text = p.text.replace(/\s*https?:\/\/\S*/g, '').replace(/^(Release date:?|Image release:?)?\s*([A-Z][a-z]{2,8}\.? \d{1,2}, \d{4})\s+(?=[A-Z])/, '').replace(/\s*\bToday is [^.]*\.?/g, '').replace(/([a-z]{3})(The|This|It|In|A) /g, '$1. $2 ').trim();
   return text === p.text ? p : { ...p, text, title: p.title.replace(/\s*https?:\/\/\S*/g, '') };
 }
 /** The last word on every post, new or already collected. */
