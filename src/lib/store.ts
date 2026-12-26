@@ -2,7 +2,7 @@ import Dexie, { type Table } from 'dexie';
 import { useSyncExternalStore } from 'react';
 import { cleanBackup, cleanLog, cleanSettings } from './backup';
 import { fresh, tick, type CheckIn } from './checkin';
-import { Feed, tasteFrom, type Reaction, type Taste } from './rank';
+import { Feed, REELS, tasteFrom, type Reaction, type Taste } from './rank';
 import type { Topic } from './topics';
 import type { Kind, Post } from './types';
 import { CARDS } from '../../content/cards';
@@ -17,8 +17,8 @@ class DB extends Dexie {
   constructor() { super('smartscroll'); this.version(1).stores({ seen: 'id, t', saved: 'id, t', reactions: 'id, t', days: 'day' }); }
 }
 export const db = new DB();
-export interface Settings { picks: Topic[]; mix: Partial<Record<Topic, number>>; sound: boolean; theme: 'dark' | 'light' | 'auto'; calm: boolean; minutes: 10 | 15 | 20; started: boolean }
-const DEFAULTS: Settings = { picks: [], mix: {}, sound: false, theme: 'dark', calm: false, minutes: 15, started: false };
+export interface Settings { picks: Topic[]; mix: Partial<Record<Topic, number>>; /** Narrow topics picked at sign-up. */ subs: string[]; sound: boolean; calm: boolean; minutes: 10 | 15 | 20; started: boolean }
+const DEFAULTS: Settings = { picks: [], mix: {}, subs: [], sound: false, calm: false, minutes: 15, started: false };
 interface State { ready: boolean; offline: boolean; updated?: string; posts: Post[]; seen: Map<string, number>; saved: Map<string, Saved>; reactions: Map<string, Reaction>; days: Map<string, Day>; settings: Settings; check: CheckIn; visitSeen: Seen[]; toast?: { text: string; undo?: () => void; n: number } }
 
 const load = <T,>(k: string, or: T): T => { try { const v = localStorage.getItem('ss:' + k); return v ? { ...or, ...JSON.parse(v) } : or; } catch { return or; } };
@@ -33,14 +33,16 @@ export const get = () => state;
 export const useStore = <T,>(pick: (s: State) => T): T => useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => pick(state));
 export const limit = () => state.settings.minutes * 60e3;
 
-export let feed: Feed;
+/** The Feed tab and the Reels tab pick separately, but share what's been used, so nothing turns up in both. */
+export let feed: Feed, reels: Feed;
+let used = new Map<string, number>();
+const setPools = () => { feed?.setPool(pool()); reels?.setPool(pool()); };
 let taste: Taste | null = null;
-export const getTaste = () => (taste ??= tasteFrom(state.settings.picks, state.settings.mix, [...state.reactions.values()].sort((a, b) => a.t - b.t)));
-const live = () => new Map(state.seen);
+export const getTaste = () => (taste ??= tasteFrom(state.settings.picks, state.settings.mix, [...state.reactions.values()].sort((a, b) => a.t - b.t), state.settings.subs));
 
 /** With no internet only the drawn cards work, so the feed uses just those. */
 const pool = () => (state.offline ? CARDS.filter((c) => c.visual.type !== 'story') : state.posts);
-function setOffline(offline: boolean) { if (offline === state.offline) return; set({ offline }); feed?.setPool(pool()); }
+function setOffline(offline: boolean) { if (offline === state.offline) return; set({ offline }); setPools(); }
 const reach = () => fetch('https://www.youtube.com/generate_204', { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(4000) }).then(() => true, () => false);
 /** The browser often says it's online when it isn't, so this asks. */
 let asking: Promise<void> | null = null;
@@ -49,7 +51,7 @@ async function loadFeed(): Promise<boolean> {
   try {
     const r = await fetch('./feed/feed.json', { cache: 'no-cache' }); if (!r.ok) throw 0;
     const d = (await r.json()) as { updated: string; posts: Post[] };
-    if (d.updated !== state.updated) { set({ posts: [...CARDS, ...d.posts], updated: d.updated }); feed?.setPool(pool()); }
+    if (d.updated !== state.updated) { set({ posts: [...CARDS, ...d.posts], updated: d.updated }); setPools(); }
     return !r.headers.has('x-saved');
   } catch { if (!state.posts.length) set({ posts: CARDS }); return false; }
 }
@@ -59,7 +61,7 @@ export async function start() {
     set({ seen: new Map(seen.map((s) => [s.id, s.t])), saved: new Map(saved.map((s) => [s.id, s])), reactions: new Map(reactions.map((r) => [r.id, r])), days: new Map(days.map((d) => [d.day, d])), visitSeen: seen.filter((s) => s.t >= state.check.visitStart).sort((a, b) => a.t - b.t) });
   } catch { /* private window without storage: the app still works for this visit */ }
   const net = checkOnline(); await loadFeed(); await Promise.race([net, new Promise((r) => setTimeout(r, 1500))]);
-  feed = new Feed(pool(), live());
+  used = new Map(state.seen); feed = new Feed(pool(), used); reels = new Feed(pool(), used, Math.random, REELS);
   set({ ready: true });
   addEventListener('online', () => { void checkOnline(); void loadFeed(); }); addEventListener('offline', () => setOffline(true));
   setInterval(() => { if (state.offline && document.visibilityState === 'visible') void checkOnline(); }, 15e3);
@@ -97,7 +99,7 @@ addEventListener('pagehide', () => { if (waiting.length) { clearTimeout(dayTimer
 export function markSeen(p: Post) {
   const s: Seen = { id: p.id, t: Date.now(), title: fullTitle(p), topic: p.topic, kind: p.kind, ...(p.kind === 'card' && { learned: p.learned }) };
   if (!state.visitSeen.some((x) => x.id === p.id)) { addDay({ topic: p.topic }); state.visitSeen = [...state.visitSeen, s]; }
-  state.seen.set(p.id, s.t); db.seen.put(s).catch(() => {});
+  state.seen.set(p.id, s.t); used.set(p.id, s.t); db.seen.put(s).catch(() => {});
 }
 let toastN = 0;
 export function toast(text: string, undo?: () => void) { const n = ++toastN; set({ toast: { text, undo, n } }); setTimeout(() => state.toast?.n === n && set({ toast: undefined }), undo ? 4500 : 2200); }
@@ -111,7 +113,7 @@ export function react(p: Post, v: 1 | -1) {
   guard();
   const m = new Map(state.reactions), had = m.get(p.id);
   if (had?.v === v) { m.delete(p.id); db.reactions.delete(p.id).catch(() => {}); }
-  else { const r: Reaction = { id: p.id, v, t: Date.now(), topic: p.topic, tags: p.tags }; m.set(p.id, r); db.reactions.put(r).catch(() => {}); feed.react(v, p); }
+  else { const r: Reaction = { id: p.id, v, t: Date.now(), topic: p.topic, tags: p.tags }; m.set(p.id, r); db.reactions.put(r).catch(() => {}); feed.react(v, p); reels.react(v, p); }
   taste = null; set({ reactions: m }); return m.get(p.id)?.v ?? 0;
 }
 export function save(p: Post) {

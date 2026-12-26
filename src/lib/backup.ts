@@ -2,7 +2,7 @@
 import type { Outcome } from './checkin';
 import type { Reaction } from './rank';
 import type { Day, Saved, Seen, Settings } from './store';
-import { TOPIC_IDS, type Topic } from './topics';
+import { SUBTOPICS, TOPIC_IDS, type Topic } from './topics';
 import type { CardPost, Kind, Post } from './types';
 
 const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x), txt = (x: unknown): x is string => typeof x === 'string' && x.length > 0, num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
@@ -13,7 +13,7 @@ export function cleanSettings(x: unknown, or: Settings): Settings {
   if (!obj(x)) return or; const mix: Settings['mix'] = {};
   if (obj(x.mix)) for (const t of TOPIC_IDS) { const v = x.mix[t]; if (num(v)) mix[t] = Math.min(2, Math.max(0, v)); }
   const yes = (k: 'sound' | 'calm' | 'started') => (typeof x[k] === 'boolean' ? (x[k] as boolean) : or[k]);
-  return { picks: Array.isArray(x.picks) ? [...new Set(x.picks.filter(topic))] : or.picks, mix, sound: yes('sound'), calm: yes('calm'), started: yes('started'), theme: (['dark', 'light', 'auto'] as const).find((t) => t === x.theme) ?? or.theme, minutes: ([10, 15, 20] as const).find((m) => m === x.minutes) ?? or.minutes };
+  return { picks: Array.isArray(x.picks) ? [...new Set(x.picks.filter(topic))] : or.picks, mix, subs: Array.isArray(x.subs) ? [...new Set(x.subs.filter((s) => typeof s === 'string' && s in SUBTOPICS))] : or.subs, sound: yes('sound'), calm: yes('calm'), started: yes('started'), minutes: ([10, 15, 20] as const).find((m) => m === x.minutes) ?? or.minutes };
 }
 export const cleanLog = (x: unknown): Outcome[] => rows(x).filter((o) => num(o.t) && txt(o.msg) && typeof o.left === 'boolean' && (o.ask === undefined || txt(o.ask))).slice(-400) as unknown as Outcome[];
 

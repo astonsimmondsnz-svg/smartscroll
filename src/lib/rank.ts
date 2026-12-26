@@ -2,15 +2,16 @@ import type { Kind, Post } from './types.ts';
 import { TOPIC_IDS, topicsOf, type Topic } from './topics.ts';
 
 export interface Reaction { id: string; v: 1 | -1; t: number; topic: Topic; tags: string[] }
-export interface Taste { picks: Topic[]; /** The person's own sliders, 0 to 2. */ mix: Partial<Record<Topic, number>>; topics: Partial<Record<Topic, number>>; tags: Record<string, number> }
-/** How much of the feed each kind of post should be. */
-export const SHARE: Record<Kind, number> = { video: 0.67, card: 0.18, demo: 0.03, news: 0.08, picture: 0.02, past: 0.02 };
+export interface Taste { picks: Topic[]; /** Narrow topics chosen at sign-up. */ subs?: string[]; /** The person's own sliders, 0 to 2. */ mix: Partial<Record<Topic, number>>; topics: Partial<Record<Topic, number>>; tags: Record<string, number> }
+/** How much of the Feed tab each kind of post should be. The Reels tab is only videos. */
+export const SHARE: Record<Kind, number> = { video: 0.38, card: 0.36, news: 0.15, past: 0.06, demo: 0.03, picture: 0.02 };
+export const REELS: Record<Kind, number> = { video: 1, card: 0, news: 0, past: 0, demo: 0, picture: 0 };
 /** One in five posts comes from outside the favourites, so the feed can't shrink to one subject. */
 export const EXPLORE = 0.2;
 const DAY = 864e5, clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
 /** Likes and dislikes, oldest first, turned into scores. Older ones slowly count for less. */
-export function tasteFrom(picks: Topic[], mix: Taste['mix'], reactions: Reaction[]): Taste {
+export function tasteFrom(picks: Topic[], mix: Taste['mix'], reactions: Reaction[], subs: string[] = []): Taste {
   const topics: Taste['topics'] = {}, tags: Taste['tags'] = {};
   for (const r of reactions) {
     for (const k in topics) topics[k as Topic]! *= 0.985;
@@ -19,7 +20,8 @@ export function tasteFrom(picks: Topic[], mix: Taste['mix'], reactions: Reaction
     for (const t of all) topics[t] = (topics[t] ?? 0) + each;
     for (const g of r.tags) tags[g] = (tags[g] ?? 0) + r.v;
   }
-  return { picks, mix, topics, tags };
+  for (const g of subs) tags[g] = (tags[g] ?? 0) + 2; // picked by name, so it counts like two likes that don't fade
+  return { picks, subs, mix, topics, tags };
 }
 /** Where a topic starts: the person's own slider if they moved it, else by whether they picked it. */
 export const baseWeight = (t: Pick<Taste, 'picks' | 'mix'>, id: Topic) => t.mix[id] ?? (t.picks.includes(id) || !t.picks.length ? 1 : 0.22);
@@ -67,13 +69,16 @@ export class Feed {
   private why: Picked['why'][] = [];
   private echoes: Echo[] = [];
   private lists = new Map<string, Post[]>();
-  private pool: Post[]; private seen: Map<string, number>; private rng: () => number;
-  constructor(pool: Post[], seen: Map<string, number>, rng: () => number = Math.random) { this.pool = pool; this.seen = seen; this.rng = rng; this.setPool(pool); }
+  private pool: Post[]; private seen: Map<string, number>; private rng: () => number; private share: Record<Kind, number>; private shelved: Topic[] = [];
+  /** Two feeds given the same `seen` never show the same post twice between them. */
+  constructor(pool: Post[], seen: Map<string, number>, rng: () => number = Math.random, share = SHARE) { this.pool = pool; this.seen = seen; this.rng = rng; this.share = share; this.setPool(pool); }
   setPool(pool: Post[]) {
-    this.pool = pool; this.lists.clear();
+    this.pool = pool = pool.filter((p) => this.share[p.kind] > 0); this.lists.clear();
     for (const p of pool) { for (const t of topicsOf(p)) { const k = t + p.kind, l = this.lists.get(k); if (l) l.push(p); else this.lists.set(k, [p]); } }
   }
-  private fresh = (t: Topic, k: Kind) => (this.lists.get(t + k) ?? []).filter((p) => !this.seen.has(p.id));
+  /** Unseen posts on a topic. Never ones whose main topic is turned down to zero, even if they touch on this one. */
+  private fresh = (t: Topic, k: Kind, taste: Taste) => (this.lists.get(t + k) ?? []).filter((p) => this.open(p, taste));
+  private open = (p: Post, taste: Taste) => !this.seen.has(p.id) && baseWeight(taste, p.topic) > 0;
 
   /** A like brings one more post like it a few posts later. A dislike cancels any that were coming. */
   react(v: 1 | -1, p: Subject) {
@@ -82,11 +87,10 @@ export class Feed {
   }
 
   next(taste: Taste, now = Date.now()): Picked | null {
-    const { rng, recent } = this, md = localMD(now), kinds = Object.keys(SHARE) as Kind[];
+    const { rng, recent, share } = this, md = localMD(now), kinds = Object.keys(SHARE) as Kind[];
     const has = new Map<Topic, Kind[]>();
-    for (const t of TOPIC_IDS) { const k = kinds.filter((x) => (this.lists.get(t + x) ?? []).some((p) => !this.seen.has(p.id))); if (k.length && topicWeight(taste, t) > 0) has.set(t, k); }
+    for (const t of TOPIC_IDS) { const k = kinds.filter((x) => (this.lists.get(t + x) ?? []).some((p) => this.open(p, taste))); if (k.length && topicWeight(taste, t) > 0) has.set(t, k); }
     if (!has.size) return this.again(taste);
-    const off = (p: Post) => topicWeight(taste, p.topic) <= 0;
     const tail = recent.slice(-2).map((p) => p.topic), stuck = tail.length === 2 && tail[0] === tail[1] ? tail[0] : null;
     let open = [...has.keys()].filter((t) => t !== stuck); if (!open.length) open = [...has.keys()];
     const fav = favourites(taste), favOpen = open.filter((t) => fav.includes(t)), others = open.filter((t) => !fav.includes(t) && (taste.topics[t] ?? 0) > -3); // clearly disliked topics are not explored
@@ -103,18 +107,32 @@ export class Feed {
     // Kinds that have come up less than they should are more likely now.
     const win = recent.slice(-20), run = recent.slice(-3).map((p) => p.kind), three = run.length === 3 && run.every((k) => k === run[0]) ? run[0] : null;
     let ks = has.get(topic)!.filter((k) => k !== three); if (!ks.length) ks = has.get(topic)!;
-    const kind = draw(ks, (k) => { const got = win.length ? win.filter((p) => p.kind === k).length / win.length : 0; return SHARE[k] * clamp(1 + (4 * (SHARE[k] - got)) / SHARE[k], 0.05, 5) * (run.at(-1) === k && k !== 'video' ? 0.3 : 1); }, rng) ?? ks[0];
-    let list = this.fresh(topic, kind);
+    if (!recent.length && ks.includes('video')) ks = ['video']; // open on something to look at
+    const kind = draw(ks, (k) => { const got = win.length ? win.filter((p) => p.kind === k).length / win.length : 0; return share[k] * clamp(1 + (4 * (share[k] - got)) / share[k], 0.05, 5) * (run.at(-1) === k ? 0.3 : 1); }, rng) ?? ks[0];
+    let list = this.fresh(topic, kind, taste);
     const prefer = (ok: (p: Post) => boolean) => { const l = list.filter(ok); if (l.length) list = l; };
     if (like) {
-      const near = [...new Set<Kind>(['video', 'card', kind])].filter((k) => k !== three).flatMap((k) => this.fresh(topic!, k)).filter((p) => !maker(p) || !recent.slice(-5).some((r) => maker(r) === maker(p))).map((p) => [p, closeness(like!, p)] as const), top = Math.max(0, ...near.map(([, c]) => c));
+      const near = [...new Set<Kind>(['video', 'card', kind])].filter((k) => k !== three).flatMap((k) => this.fresh(topic!, k, taste)).filter((p) => !maker(p) || !recent.slice(-5).some((r) => maker(r) === maker(p))).map((p) => [p, closeness(like!, p)] as const), top = Math.max(0, ...near.map(([, c]) => c));
       if (top > 0) list = near.filter(([, c]) => c >= Math.max(1, top * 0.6)).map(([p]) => p);
     }
-    prefer((p) => !off(p)); prefer((p) => p.topic !== stuck);
+    prefer((p) => p.topic !== stuck);
     if (why === 'explore') prefer((p) => !topicsOf(p).some((t) => fav.includes(t))); // really something else
     else if (why === 'favourite') prefer((p) => (taste.topics[p.topic] ?? 0) > -3);
     const post = draw(list, (p) => appeal(p, taste, recent, now, md), rng) ?? list[0];
     return this.take({ post, why });
+  }
+  /** A row of recent videos on one favourite topic, each from someone different. Null when there aren't enough. */
+  shelf(taste: Taste, now = Date.now(), want = 6): { topic: Topic; picks: Picked[] } | null {
+    const fav = favourites(taste), last = this.shelved.slice(-Math.min(4, Math.ceil(fav.length / 2)));
+    let open = fav.length > 1 ? fav.filter((t) => !last.includes(t)) : fav;
+    while (open.length) {
+      const topic = draw(open, (t) => topicWeight(taste, t), this.rng) ?? open[0], who = new Set<string>(); open = open.filter((t) => t !== topic);
+      const l = this.fresh(topic, 'video', taste).filter((p) => p.topic === topic && p.date && now - Date.parse(p.date) < 30 * DAY).sort((a, b) => b.date!.localeCompare(a.date!)).filter((p) => !who.has(maker(p)) && who.add(maker(p))).slice(0, want);
+      if (l.length < 4) continue;
+      this.shelved.push(topic);
+      return { topic, picks: l.map((post) => { const was = this.seen.get(post.id); this.seen.set(post.id, now); return { post, was, why: 'favourite' as const }; }) };
+    }
+    return null;
   }
   /** Everything has been seen: bring back what was seen longest ago. */
   private again(taste: Taste): Picked | null {

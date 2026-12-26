@@ -3,10 +3,11 @@ import { checkOnline, get, useStore } from '../lib/store';
 import type { VideoPost } from '../lib/types';
 import { youtube, type YTPlayer } from '../lib/youtube';
 import { Icon } from '../ui/icons';
+import { Still } from '../ui/Still';
 
 /**
  * On touchscreens a see-through layer sits over the player, because swipes that start on YouTube's player often get lost.
- * With a mouse there is no layer. BEFORE ANY PUBLIC RELEASE: check this against YouTube's rules on covering the player.
+ * With a mouse there is no layer. BEFORE ANY PUBLIC RELEASE: check this, and the title and buttons that sit over the video, against YouTube's rules on covering the player.
  */
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 export function Video({ post, active, onGone }: { post: VideoPost; active: boolean; onGone: () => void }) {
@@ -41,7 +42,7 @@ export function Video({ post, active, onGone }: { post: VideoPost; active: boole
   useEffect(() => { if (!active || playing) return; const t = setTimeout(() => { setSlow(true); void checkOnline(); }, 9000); return () => clearTimeout(t); }, [active, playing, tries]);
   return (
     <div className="video">
-      <img className="poster" src={`https://i.ytimg.com/vi/${post.yt}/oar2.jpg`} alt="" draggable={false} onError={(e) => { const i = e.currentTarget, b = `https://i.ytimg.com/vi/${post.yt}/hqdefault.jpg`; if (i.src !== b) i.src = b; }} />
+      <Still yt={post.yt} className="poster" />
       <div ref={box} className={'frame' + (playing ? ' on' : '')} title={post.title} />
       {TOUCH && <button className="layer" aria-label={paused ? 'Play video' : 'Pause video'} onClick={() => { const p = player.current; if (!p) return; if (p.getPlayerState() === 1) p.pauseVideo(); else p.playVideo(); }}>{paused && active && <span><Icon name="play" size={38} fill /></span>}</button>}
       {active && !playing && !slow && <div className="spinner" aria-label="Loading video" />}

@@ -14,7 +14,7 @@ export function CheckInScreen() {
   const m = messageById(c.phase === 'ask' ? c.ask : c.msg)!;
   return (
     <div className={'check ' + c.phase} ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={m.big} key={c.phase}>
-      {c.phase === 'stop' ? <><div className="words"><h1>{m.big}</h1><p>{fill(m.small)}</p></div><button className="go" onClick={() => setCheck(carryOn(get().check, Date.now()))}>Carry on</button></> : <Ask big={m.big} at={c.askedAt ?? Date.now()} />}
+      {c.phase === 'stop' ? <><div className="words"><h1>{m.big}</h1><p>{fill(m.small)}</p></div><button className="go big" onClick={() => setCheck(carryOn(get().check, Date.now()))}>Carry on</button></> : <Ask big={m.big} at={c.askedAt ?? Date.now()} />}
     </div>
   );
 }

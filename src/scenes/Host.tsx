@@ -5,7 +5,7 @@ import type { Kit, Scene } from './types';
 
 /** The drawing helpers every scene gets. */
 export const pens = (c: CanvasRenderingContext2D, C: Palette): Pick<Kit, 'text' | 'dot' | 'line' | 'path'> => ({
-  text(s, x, y, o = {}) { c.font = `${o.weight ?? 600} ${o.size ?? 15}px "Instrument Sans Variable", sans-serif`; c.fillStyle = o.color ?? C.ink; c.textAlign = o.align ?? 'center'; c.textBaseline = o.base ?? 'middle'; c.fillText(s, x, y); },
+  text(s, x, y, o = {}) { c.font = `${o.weight ?? 600} ${o.size ?? 15}px "Schibsted Grotesk Variable", sans-serif`; c.fillStyle = o.color ?? C.ink; c.textAlign = o.align ?? 'center'; c.textBaseline = o.base ?? 'middle'; c.fillText(s, x, y); },
   dot(x, y, r, color) { c.beginPath(); c.arc(x, y, Math.max(0, r), 0, 7); c.fillStyle = color; c.fill(); },
   line(x1, y1, x2, y2, color, width = 2, dash = []) { c.beginPath(); c.setLineDash(dash); c.moveTo(x1, y1); c.lineTo(x2, y2); c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round'; c.stroke(); c.setLineDash([]); },
   path(pts, color, width = 2.5, close = false) { if (!pts.length) return; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); if (close) c.closePath(); c.strokeStyle = color; c.lineWidth = width; c.lineJoin = c.lineCap = 'round'; c.stroke(); },

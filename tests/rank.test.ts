@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closeness, Feed, tasteFrom, topicWeight, type Reaction } from '../src/lib/rank';
+import { closeness, Feed, REELS, SHARE, tasteFrom, topicWeight, type Reaction } from '../src/lib/rank';
 import { TOPIC_IDS, topicsOf, type Topic } from '../src/lib/topics';
 import type { Kind, Post } from '../src/lib/types';
 
@@ -39,7 +39,7 @@ describe('feed', () => {
   });
   it('mixes kinds close to the plan and never runs four in a row', () => {
     const l = run(new Feed(pile(200), new Map(), rng(5)), 600, []), k = (x: Kind) => l.filter((p) => p.post.kind === x).length / 600;
-    expect(k('video')).toBeGreaterThan(0.55); expect(k('video')).toBeLessThan(0.74); expect(k('card')).toBeGreaterThan(0.12); expect(k('picture') + k('past')).toBeLessThan(0.08);
+    for (const [kind, want] of Object.entries(SHARE)) expect(Math.abs(k(kind as Kind) - want), kind).toBeLessThan(0.06);
     for (let i = 3; i < 600; i++) expect(new Set(l.slice(i - 3, i + 1).map((p) => p.post.kind)).size).toBeGreaterThan(1);
     for (let i = 2; i < 600; i++) expect(new Set(l.slice(i - 2, i + 1).map((p) => p.post.topic)).size).toBeGreaterThan(1);
   });
@@ -77,5 +77,23 @@ describe('feed', () => {
     const both = { ...pile(1)[0], id: 'both', kind: 'video', topic: 'space', tags: ['planets', 'machines'], channel: 'z' } as unknown as Post;
     expect(topicsOf(both)).toEqual(['space', 'engineering']);
     const t = tasteFrom([], {}, [like('space', ['planets', 'machines'])]); expect(t.topics.space).toBeCloseTo(0.707, 2); expect(t.topics.engineering).toBeCloseTo(0.707, 2);
+  });
+  it('Reels is only videos, and shares nothing with Feed', () => {
+    const seen = new Map<string, number>(), a = new Feed(pile(40), seen, rng(3)), b = new Feed(pile(40), seen, rng(4), REELS), t = tasteFrom([], {}, []), ids: string[] = [];
+    for (let i = 0; i < 150; i++) { ids.push(a.next(t)!.post.id); const v = b.next(t)!.post; expect(v.kind).toBe('video'); ids.push(v.id); }
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+  it('subjects picked at sign-up come up more', () => {
+    const n = (subs: string[]) => { let c = 0; for (let s = 1; s <= 8; s++) { const f = new Feed(pile(60), new Map(), rng(s)); for (let i = 0; i < 60; i++) if (f.next(tasteFrom(['nature'], {}, [], subs))!.post.tags.includes('nature1')) c++; } return c; };
+    expect(n(['nature1'])).toBeGreaterThan(n([]) * 1.25);
+  });
+  it('a "New in" row is recent videos on one favourite topic, from different people, and can be given back', () => {
+    const seen = new Map<string, number>(), f = new Feed(pile(30), seen, rng(6)), t = tasteFrom(['space', 'history'], {}, []), r = f.shelf(t)!;
+    expect(['space', 'history']).toContain(r.topic); expect(r.picks.length).toBeGreaterThanOrEqual(4); expect(new Set(r.picks.map((p) => (p.post as { channel: string }).channel)).size).toBe(r.picks.length);
+    expect(f.shelf(t)!.topic).not.toBe(r.topic); expect(f.shelf(t)!.topic).toBe(r.topic); f.giveBack(r.picks); expect(r.picks.some((p) => seen.has(p.post.id))).toBe(false);
+  });
+  it('a topic at zero never sneaks in through a post that touches on another one', () => {
+    const l = [...pile(20).filter((p) => p.topic === 'ai' && p.kind === 'video'), ...pile(20).filter((p) => p.topic === 'space').map((p) => ({ ...p, tags: ['robotics'] }) as Post)], f = new Feed(l, new Map(), rng(2)), t = tasteFrom([], Object.fromEntries(TOPIC_IDS.map((x) => [x, x === 'ai' ? 1 : 0])), []);
+    for (let i = 0; i < 20; i++) expect(f.next(t)!.post.topic).toBe('ai');
   });
 });

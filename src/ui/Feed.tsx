@@ -1,25 +1,27 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { passPost, sawSoft } from '../lib/checkin';
-import { PALETTE } from '../lib/cards';
 import { messageById } from '../lib/messages';
-import { checkOnline, feed as ranker, get, getTaste, markSeen, react, save, setCheck, setSettings, share, toast, unreact, useStore } from '../lib/store';
+import { checkOnline, get, getTaste, markSeen, react, reels as ranker, save, setCheck, setSettings, toast, unreact, useStore } from '../lib/store';
 import { localMD, topicWeight, type Picked } from '../lib/rank';
-import { TOPICS, subjectOf, topicsOf, TOPIC_IDS } from '../lib/topics';
+import { subjectOf, TOPIC_IDS } from '../lib/topics';
 import type { Post } from '../lib/types';
 import { Card } from '../posts/Card';
+import { inks, Source } from '../posts/Inline';
 import { Demo, News, Past, Picture } from '../posts/Media';
 import { Video } from '../posts/Video';
+import { Acts, type Vote } from './Acts';
+import { glowPost } from './Glow';
 import { Icon } from './icons';
 
 type Item = { key: string; post: Post; pick?: Picked } | { key: string; soft: string };
 const AHEAD = 7, desktop = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
 const GLIDE = 300;
 
-/** With no list it is the endless feed. With a list (a topic, a search, saved posts) it shows those. */
-export function Feed({ list, from = 0, on, onEnd }: { list?: Post[]; from?: number; on: boolean; onEnd?: () => void }) {
+/** One post per screen. With no list it is Reels: endless videos, beginning with `start` if a video was tapped somewhere. With a list (a topic, a search, saved posts) it shows those. */
+export function Feed({ list, start, from = 0, on, onEnd }: { list?: Post[]; start?: Post[]; from?: number; on: boolean; onEnd?: () => void }) {
   const box = useRef<HTMLDivElement>(null), track = useRef<HTMLDivElement>(null), mouse = useRef(desktop()).current, n = useRef(0), far = useRef(from), ready = useStore((s) => s.ready);
   const make = useCallback((count: number): Item[] => { const out: Item[] = []; for (let i = 0; i < count; i++) { const p = ranker.next(getTaste()); if (!p) break; out.push({ key: 'k' + n.current++, post: p.post, pick: p }); } return out; }, []);
-  const [items, setItems] = useState<Item[]>(() => (list ? list.map((post, i) => ({ key: 'l' + i, post })) : ready ? make(AHEAD + 1) : []));
+  const [items, setItems] = useState<Item[]>(() => (list ? list.map((post, i) => ({ key: 'l' + i, post })) : [...(start ?? []).map((post, i) => ({ key: 'b' + i, post })), ...(ready ? make(AHEAD + 1) : [])]));
   const [at, setAt] = useState(from), [still, setStill] = useState(from), atRef = useRef(from), itemsRef = useRef(items), busy = useRef(false), timer = useRef(0), nextSoft = useRef<string | null>(null), [tick, bump] = useState(0);
   itemsRef.current = items; atRef.current = at;
   const height = () => box.current?.getBoundingClientRect().height || 1; // not clientHeight: that rounds, and the error grows with every post
@@ -85,6 +87,7 @@ export function Feed({ list, from = 0, on, onEnd }: { list?: Post[]; from?: numb
     if ('soft' in cur) { setCheck(sawSoft(get().check, cur.soft, Date.now())); return; }
     const t = setTimeout(() => markSeen(cur.post), 1200); return () => clearTimeout(t);
   }, [cur?.key, on]); // eslint-disable-line
+  useEffect(() => { if (on && cur && 'post' in cur) glowPost(cur.post); }, [cur?.key, on]); // eslint-disable-line
   useEffect(() => { // soft check-in cards, in every list, not only the endless one
     if (at <= far.current) return; far.current = at;
     const [c, soft] = passPost(get().check); setCheck(c);
@@ -96,7 +99,7 @@ export function Feed({ list, from = 0, on, onEnd }: { list?: Post[]; from?: numb
     const l = itemsRef.current, cutAt = atRef.current + 1 + keepNext; ranker.giveBack(l.slice(cutAt).flatMap((x) => ('post' in x && x.pick ? [x.pick] : []))); first?.();
     const kept = l.slice(0, cutAt), next = [...kept, ...make(AHEAD + 1 + atRef.current + 1 - kept.length)]; itemsRef.current = next; setItems(next);
   }, [make]);
-  const offline = useStore((s) => s.offline), wish = useStore((s) => s.settings), want = JSON.stringify([wish.picks, wish.mix, offline]), applied = useRef(want);
+  const offline = useStore((s) => s.offline), wish = useStore((s) => s.settings), want = JSON.stringify([wish.picks, wish.subs, wish.mix, offline]), applied = useRef(want);
   useEffect(() => { // the sliders moved, or the internet went or came back
     if (list || !(on || offline) || applied.current === want) return; applied.current = want; refill(0);
   }, [want, on, list, offline, refill]);
@@ -126,8 +129,8 @@ export function Feed({ list, from = 0, on, onEnd }: { list?: Post[]; from?: numb
   return (
     <div className="feedwrap">
       <div ref={box} className={'feed' + (mouse ? '' : ' touch')} data-at={at} tabIndex={-1} aria-label="Posts"><div ref={track} className="track">
-        {Array.from({ length: slots }, (_, i) => { const it = items[i], near = Math.abs(i - at) <= (i > at ? 2 : 1); return <section key={i} className="slide" aria-hidden={i !== still && i !== at} inert={i !== still && i !== at}>{near && it && ('soft' in it ? <Soft key={it.key} id={it.soft} /> : <Slide key={it.key} post={it.post} repeat={it.pick?.repeat} outside={it.pick?.why === 'explore'} today={today} active={on && i === at} onVote={vote} onGone={() => gone(it.key)} />)}</section>; })}
-        {!list && !items.length && ready && <section className="slide endlist"><p>{TOPIC_IDS.every((t) => topicWeight(getTaste(), t) <= 0) ? 'Every topic is turned down to zero. Turn one up under You, in Your mix.' : 'Nothing to show right now.'}</p></section>}
+        {Array.from({ length: slots }, (_, i) => { const it = items[i], near = Math.abs(i - at) <= (i > at ? 2 : 1); return <section key={i} className="slide" aria-hidden={i !== still && i !== at} inert={i !== still && i !== at}>{near && it && ('soft' in it ? <Soft key={it.key} id={it.soft} /> : <Slide key={it.key} post={it.post} note={it.pick?.repeat ? 'You’ve seen this' : ''} today={today} active={on && i === at} onVote={vote} onGone={() => gone(it.key)} />)}</section>; })}
+        {!list && !items.length && ready && <section className="slide endlist"><p>{TOPIC_IDS.every((t) => topicWeight(getTaste(), t) <= 0) ? 'Every topic is turned down to zero. Turn one up under You, in Your mix.' : offline ? 'Videos need the internet. The cards in Feed still work.' : 'Nothing to show right now.'}</p></section>}
         {!!list && <section className="slide endlist"><p>That’s all of these.</p>{onEnd && <button className="btn" onClick={onEnd}>Back</button>}</section>}
       </div></div>
       <div className="arrows"><button aria-label="Previous post" disabled={at === 0} onClick={() => go(at - 1)}><Icon name="up" /></button><button aria-label="Next post" onClick={() => go(at + 1)}><Icon name="down" /></button></div>
@@ -136,30 +139,15 @@ export function Feed({ list, from = 0, on, onEnd }: { list?: Post[]; from?: numb
 }
 function Soft({ id }: { id: string }) { const m = messageById(id)!; return <div className="soft"><h2>{m.big}</h2><p>{m.small}</p></div>; }
 
-function Slide({ post, repeat, outside, today, active, onVote, onGone }: { post: Post; repeat?: boolean; outside?: boolean; today: string; active: boolean; onVote: (p: Post, v: 1 | -1) => void; onGone: () => void }) {
-  const pal = PALETTE[post.topic], card = post.kind === 'card';
-  const style = { '--c-bg': pal.bg, '--c-ink': pal.ink, '--c-pop': pal.pop, '--c-alt': pal.alt, '--c-soft': pal.soft } as CSSProperties;
-  return (
-    <div className={`post k-${post.kind}`} style={style}>
-      <div className="stage">
-        {post.kind === 'video' ? <Video post={post} active={active} onGone={onGone} /> : post.kind === 'demo' ? <Demo post={post} active={active} onGone={onGone} /> : post.kind === 'news' ? <News post={post} onGone={onGone} /> : post.kind === 'picture' ? <Picture post={post} onGone={onGone} /> : post.kind === 'past' ? <Past post={post} today={post.md === today} onGone={onGone} /> : <Card post={post} active={active} />}
-      </div>
-      {post.kind === 'video' && <div className="caption"><h2>{post.title}</h2><p>{post.channel}{post.promo ? ' (their own post)' : ''}</p></div>}
-      <Dock post={post} onVote={onVote} note={repeat ? 'You’ve seen this' : outside ? 'Not your usual' : ''} onCard={card} />
-    </div>
-  );
-}
-function Dock({ post, onVote, note, onCard }: { post: Post; onVote: (p: Post, v: 1 | -1) => void; note: string; onCard: boolean }) {
-  const v = useStore((s) => s.reactions.get(post.id)?.v), saved = useStore((s) => s.saved.has(post.id)), sound = useStore((s) => s.settings.sound), [pop, setPop] = useState(0);
-  return (
-    <div className={'dock' + (onCard ? ' oncard' : '') + (post.kind === 'video' && !sound ? ' tight' : '')}>
-      <button className={v === 1 ? 'lit' : ''} aria-pressed={v === 1} aria-label="Like: show more of this" onClick={() => { if (v !== 1) setPop(pop + 1); onVote(post, 1); }}><span key={pop} className={pop ? 'pop' : ''}><Icon name="like" fill={v === 1} /></span></button>
-      <button className={v === -1 ? 'lit' : ''} aria-pressed={v === -1} aria-label="Less like this" onClick={() => onVote(post, -1)}><Icon name="less" /></button>
-      <button className={saved ? 'lit' : ''} aria-pressed={saved} aria-label="Save" onClick={() => save(post)}><Icon name="saved" fill={saved} /></button>
-      <button aria-label="Share" onClick={() => share(post)}><Icon name="share" /></button>
-      <span className="note">{note || topicsOf(post).slice(0, 2).map((t) => TOPICS[t].name).join(' · ')}</span>
-      {post.kind === 'video' && <button aria-label={sound ? 'Turn sound off' : 'Turn sound on'} aria-pressed={sound} className={sound ? '' : 'soundoff'} onClick={() => setSettings({ sound: !sound })}><Icon name={sound ? 'sound' : 'mute'} />{!sound && <b>Sound</b>}</button>}
-      <a aria-label={`Open the source: ${post.source.name}`} title={post.source.name} href={post.source.url} target="_blank" rel="noreferrer"><Icon name="link" /></a>
-    </div>
-  );
+function Slide({ post, note, today, active, onVote, onGone }: { post: Post; note: string; today: string; active: boolean; onVote: Vote; onGone: () => void }) {
+  const sound = useStore((s) => s.settings.sound);
+  if (post.kind === 'video') return <div className="post k-video"><Video post={post} active={active} onGone={onGone} />
+    <div className="caption"><p><Source post={post}>{post.channel}</Source>{post.promo ? ' (their own post)' : ''}{note && ` · ${note}`}</p><h2>{post.title}</h2></div>
+    <Acts post={post} onVote={onVote} className="rail" />
+    <button className="sound" aria-label={sound ? 'Turn sound off' : 'Turn sound on'} aria-pressed={sound} onClick={() => setSettings({ sound: !sound })}><Icon name={sound ? 'sound' : 'mute'} size={22} />{!sound && <b>Sound</b>}</button>
+  </div>;
+  return <div className={`post k-${post.kind}`} style={inks(post.topic)}>
+    <div className="stage">{post.kind === 'demo' ? <Demo post={post} active={active} onGone={onGone} /> : post.kind === 'news' ? <News post={post} onGone={onGone} /> : post.kind === 'picture' ? <Picture post={post} onGone={onGone} /> : post.kind === 'past' ? <Past post={post} today={post.md === today} onGone={onGone} /> : <Card post={post} active={active} />}</div>
+    <div className="dock"><Acts post={post} onVote={onVote} /><Source post={post} /></div>
+  </div>;
 }

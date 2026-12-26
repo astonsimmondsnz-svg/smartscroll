@@ -9,12 +9,12 @@ import { Icon } from '../ui/icons';
 type V<T extends CardVisual['type']> = Extract<CardVisual, { type: T }>;
 
 export function Card({ post, active }: { post: CardPost; active: boolean }) {
-  const v = post.visual, [open, setOpen] = useState(false), hides = v.type === 'guess' || v.type === 'myth';
+  const v = post.visual, plain = v.type === 'text', [open, setOpen] = useState(false), hides = v.type === 'guess' || v.type === 'myth';
   return (
     <article className={`card v-${v.type}${v.type === 'stat' && /^[a-z]/.test(post.title) ? ' after' : ''}`}>
       {v.type === 'myth' && <p className="tag">Myth or fact?</p>}
-      <h2 className={post.title.length > 70 ? 'long' : ''}>{v.type === 'myth' ? `“${post.title}”` : post.title}</h2>
-      <div className="visual">
+      <h2 className={post.title.length > (plain ? 130 : 70) ? 'long' : ''}>{v.type === 'myth' ? `“${post.title}”` : post.title}</h2>
+      {!plain && <div className="visual">
         {v.type === 'guess' && <Guess v={v} onDone={() => setOpen(true)} />}
         {v.type === 'myth' && <Myth v={v} open={open} onOpen={() => setOpen(true)} />}
         {v.type === 'scale' && <Scale v={v} active={active} />}
@@ -24,7 +24,7 @@ export function Card({ post, active }: { post: CardPost; active: boolean }) {
         {v.type === 'compare' && <Compare v={v} />}
         {v.type === 'story' && <Story v={v} />}
         {v.type === 'scene' && SCENES[v.scene] && <Host scene={SCENES[v.scene]} C={PALETTE[post.topic]} active={active} />}
-      </div>
+      </div>}
       {(!hides || open) && post.text && <p className={'text' + (hides ? ' rise' : '')}>{post.text}</p>}
     </article>
   );

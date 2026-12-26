@@ -12,8 +12,7 @@
     "check:cards": "node scripts/check-cards.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "^6.0.0",
-    "@fontsource-variable/instrument-sans": "^6.0.0",
+    "@fontsource-variable/schibsted-grotesk": "^6.0.0",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "react": "^19.3.1",

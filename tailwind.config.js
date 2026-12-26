@@ -1,1 +1,1 @@
-export default { content: ['./index.html', './src/**/*.{ts,tsx}'], theme: { extend: { colors: { bg: 'var(--bg)', panel: 'var(--panel)', line: 'var(--line)', ink: 'var(--ink)', dim: 'var(--dim)', lime: 'var(--lime)' }, fontFamily: { display: ['"Bricolage Grotesque Variable"', 'sans-serif'], body: ['"Instrument Sans Variable"', 'sans-serif'] } } } };
+export default { content: ['./index.html', './src/**/*.{ts,tsx}'], theme: { extend: {} } };

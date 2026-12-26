@@ -1,11 +1,36 @@
-import { useState } from 'react';
-import { setSettings } from '../lib/store';
-import { TOPICS, TOPIC_IDS, type Topic } from '../lib/topics';
+import { useEffect, useState } from 'react';
+import { get, markSeen, react, setSettings } from '../lib/store';
+import { SUBTOPICS, TOPICS, TOPIC_IDS, topicsOf, type Topic } from '../lib/topics';
+import type { VideoPost } from '../lib/types';
+import { PHOTO } from '../lib/youtube';
+import { inks } from '../posts/Inline';
+import { Video } from '../posts/Video';
+import { glowTopic, glowVideo } from '../ui/Glow';
 import { Icon } from '../ui/icons';
-import { colours } from '../ui/Tiles';
+import { Still } from '../ui/Still';
+
+const flip = <T,>(l: T[], x: T) => (l.includes(x) ? l.filter((y) => y !== x) : [...l, x]);
+export const TopicTiles = ({ picked, onTap }: { picked?: Topic[]; onTap: (t: Topic) => void }) => <div className="topics">{TOPIC_IDS.map((t) => { const on = picked?.includes(t); return <button key={t} className={on ? 'on' : ''} aria-pressed={picked ? !!on : undefined} style={inks(t)} onClick={() => onTap(t)}><Still yt={PHOTO[t]} /><b>{TOPICS[t].name}</b>{on && <s><Icon name="check" size={17} /></s>}</button>; })}</div>;
+/** Good ones to judge at sign-up, chosen by hand. If they're ever gone, popular ones stand in. */
+const GOOD = new Set('TGqnAY2KWe8 _gbDFq5h9KI VmBS2N1FzmE dHW0eJA9cwA m69knyJKQbE r8WOK_m8UVI xjB0iW8ofG0 6vi3bLpCKTE Dn5dCPg_yTc dfEqoWYLjBk BmH6Rr4hwRI CsEV7ryCJ9A V8gb2QZIEMU tbWTiZlwJ3M IYrvM3QJYNI tNLV1n2-vCM JesFQDW7N9w 2yiRyAipXe8 aFrxX0piI4w ebG1QNz_W84 J9CvdSvz6sc s2k5dpgfy48 2QSkkhbl3v4 u_MHrw_MbTI c1b6adSrK3g hiIIGMeMEuE 67LFeTgFv3Y W9-m9PH6NTE rHgCRGNbG_Q El8P1hp7lRQ lKMQhH4_dN8 iPDQaEP8E6o 2zwOJdl0xSA'.split(' '));
+/** Three videos to judge: each about a different thing, by someone different, and not judged before. */
+function toRate(picks: Topic[], subs: string[]): VideoPost[] {
+  const { posts, reactions } = get(), out: VideoPost[] = [], score = (p: VideoPost) => Math.min(4, p.pop ?? 1) * (0.5 + Math.random()) * (p.tags.some((g) => subs.includes(g)) ? 3 : 1) * (GOOD.has(p.yt) ? 50 : 1), wants: (Topic | undefined)[] = picks.length ? [...picks].sort(() => Math.random() - 0.5) : [...TOPIC_IDS].sort(() => Math.random() - 0.5);
+  const all = posts.filter((p): p is VideoPost => p.kind === 'video' && !p.promo && !reactions.has(p.id)).map((p) => [p, score(p)] as const).sort((a, b) => b[1] - a[1]).map(([p]) => p);
+  for (let i = 0; i < 3; i++) { const t = wants[i % wants.length], ok = (p: VideoPost) => !out.some((o) => o === p || o.channel === p.channel), p = all.find((p) => ok(p) && t && p.topic === t) ?? all.find((p) => ok(p) && (!picks.length || topicsOf(p).some((x) => picks.includes(x)))) ?? all.find(ok); if (p) out.push(p); }
+  return out;
+}
+/** Sign-up, one question at a time: topics, then what in particular, then three real videos. */
 export function Welcome() {
-  const [p, setP] = useState<Topic[]>([]);
-  return <div className="welcome"><div className="in"><h1>Scroll something worth knowing.</h1><p>Pick what you’re into. You’ll still see a bit of everything.</p>
-    <div className="topics">{TOPIC_IDS.map((t) => { const on = p.includes(t); return <button key={t} className={on ? 'on' : ''} aria-pressed={on} style={colours(t)} onClick={() => setP(on ? p.filter((x) => x !== t) : [...p, t])}><b>{TOPICS[t].name}</b><span>{TOPICS[t].blurb}</span>{on && <Icon name="check" size={20} />}</button>; })}</div></div>
-    <div className="foot"><button className="big" onClick={() => setSettings({ picks: p, started: true })}>{p.length ? 'Start scrolling' : 'Show me everything'}</button></div></div>;
+  const [step, setStep] = useState(0), [picks, setPicks] = useState(() => get().settings.picks), [subs, setSubs] = useState(() => get().settings.subs), [rate, setRate] = useState<VideoPost[]>([]), [i, setI] = useState(0), [out, setOut] = useState('');
+  const done = () => setSettings({ picks, subs: subs.filter((g) => picks.includes(SUBTOPICS[g][0])), mix: {}, started: true }), v = rate[i];
+  useEffect(() => { if (step === 2 && v) glowVideo(v.yt); else { const t = picks.at(-1); if (t) glowVideo(PHOTO[t]); else glowTopic('space'); } }, [step, v, picks]);
+  const judge = () => { const l = get().offline ? [] : toRate(picks, subs); if (!l.length) return done(); setRate(l); setI(0); setStep(2); };
+  const say = (yes: boolean) => { if (out || !v) return; setOut(yes ? 'r' : 'l'); setTimeout(() => { markSeen(v); react(v, yes ? 1 : -1); setOut(''); if (i + 1 < rate.length) setI(i + 1); else done(); }, get().settings.calm ? 0 : 280); };
+  const back = step > 0 && <button className="round" aria-label="Back" onClick={() => setStep(step === 2 && !picks.length ? 0 : step - 1)}><Icon name="back" /></button>;
+  return <div className="welcome" key={step}>
+    {step === 0 ? <><div className="in"><h1>What do you want to know more about?</h1><p>Pick a few. You can change them any time.</p><TopicTiles picked={picks} onTap={(t) => setPicks(flip(picks, t))} /></div><div className="foot"><button className="big" onClick={() => (picks.length ? setStep(1) : judge())}>{picks.length ? 'Next' : 'Surprise me'}</button></div></>
+      : step === 1 ? <><div className="in">{back}<h1>Anything in particular?</h1><p>Or skip this and we’ll work it out from what you like.</p>{TOPIC_IDS.filter((t) => picks.includes(t)).map((t) => <section key={t}><h2>{TOPICS[t].name}</h2><div className="chips wrap">{Object.entries(SUBTOPICS).filter(([, [x]]) => x === t).map(([id, [, name]]) => <button key={id} aria-pressed={subs.includes(id)} onClick={() => setSubs(flip(subs, id))}>{name}</button>)}</div></section>)}</div><div className="foot"><button className="big" onClick={judge}>{subs.some((g) => picks.includes(SUBTOPICS[g][0])) ? 'Next' : 'Skip'}</button></div></>
+      : v && <><div className="in rate">{back}<h1>Would you watch this?</h1><p>{i + 1} of {rate.length}</p><div className={'try ' + out} key={v.id}><Video post={v} active onGone={() => {}} /></div><h2>{v.title}</h2><p className="meta">{v.channel}</p></div><div className="foot"><button className="big sec" onClick={() => say(false)}>Not for me</button><button className="big" onClick={() => say(true)}>Yes</button></div></>}
+  </div>;
 }

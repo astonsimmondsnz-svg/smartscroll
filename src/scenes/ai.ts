@@ -1,7 +1,7 @@
 import type { Scene } from './types';
 const { sin, min, max, exp, abs, floor, round, random, hypot, sqrt } = Math;
 const gauss = () => sqrt(-2 * Math.log(random() || 1e-9)) * Math.cos(6.283 * random());
-const wrap = (words: string[], c: CanvasRenderingContext2D, w: number, size: number, gap: number, line: number) => { c.font = `600 ${size}px "Instrument Sans Variable", sans-serif`; let x = 0, y = 0; return words.map((t) => { const m = c.measureText(t).width; if (x + m > w && x) { x = 0; y += line; } const r = { t, x, y, m }; x += m + gap; return r; }); };
+const wrap = (words: string[], c: CanvasRenderingContext2D, w: number, size: number, gap: number, line: number) => { c.font = `600 ${size}px "Schibsted Grotesk Variable", sans-serif`; let x = 0, y = 0; return words.map((t) => { const m = c.measureText(t).width; if (x + m > w && x) { x = 0; y += line; } const r = { t, x, y, m }; x += m + gap; return r; }); };
 const attention: Scene = {
   touch: 'Tap a word to see where it looks',
   draw(k) { // hand-set weights that show the idea, not a real model's numbers (said on the card)
