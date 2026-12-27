@@ -1,5 +1,7 @@
 # SmartScroll
 
+**A personal project, not for public use.**
+
 A feed you can scroll instead of Instagram, where every post teaches you something.
 
 ## Start it
@@ -9,6 +11,10 @@ npm start
 ```
 
 Then open http://localhost:5180. The first start on a new computer needs `npm install` first, and takes about a minute to collect posts. After that it opens at once and looks for new posts every three hours while it runs. Press Ctrl+C to stop it.
+
+## On a phone
+
+`.github/workflows/site.yml` builds the app and puts it on GitHub Pages after every push, and every three hours with fresh news, pictures and demos. It has no YouTube key: new videos arrive when they are picked on a computer and pushed. `content/seed.json` is the starting pile of pictures and history. GitHub pauses the three-hourly refresh after 60 days without a push.
 
 ## The tabs
 
@@ -39,7 +45,7 @@ Likes, saved posts and history stay in the browser you use. Use **You > Save a b
 - **Quick refresh:** `ONLY=videos npm run feed` collects only videos.
 - **Check-in messages:** `src/lib/messages.ts`.
 - **What gets left out** (violence, adverts, papers only researchers can read): `scripts/text.mjs`.
-- **YouTube key (free):** reads each channel's list through YouTube's official route. Without it, a public feed is used, which is sometimes down. Put `YOUTUBE_API_KEY=...` in a file called `.env`.
+- **YouTube key (free):** needed to look for new videos. Put `YOUTUBE_API_KEY=...` in a file called `.env`, which stays on your computer. Without it, the chosen videos in `content/videos.json` are used.
 
 ## Checks
 
@@ -62,4 +68,3 @@ The browser checks need `npm start` running (offline starts its own). They save 
 ## Before sharing it with other people
 
 - The see-through layer over videos (`src/posts/Video.tsx`) makes swiping work, and the title and buttons sit on top of YouTube's player. The player is also made taller than its frame so that YouTube's own title, info boxes and Shorts logo fall outside it (`.video .frame` in `src/styles.css`). Check all of these against YouTube's rules; the last one will probably have to go.
-- Message `d10` in `src/lib/messages.ts` is personal to the first user.

@@ -19,7 +19,7 @@ if (want) {
   }
   list.forEach((v, i) => { if (yes.has(i)) { picked[v.id] = `${v.channel.trim()} | ${v.title}`; if (labels[v.id] === 'x') delete labels[v.id]; } else { labels[v.id] = 'x'; delete picked[v.id]; } });
   writeFileSync(PICKED, lines(picked)); writeFileSync(LABELS, lines(labels)); rmSync(LIST);
-  console.log(`${yes.size} chosen, ${list.length - yes.size} left out. They show up at the next refresh, or now with: ONLY=videos npm run feed`);
+  console.log(`${yes.size} chosen, ${list.length - yes.size} left out. Now run: ONLY=videos npm run feed. Then commit and push, so the phone gets them too`);
 } else {
   const list = Object.entries(read('.cache/waiting.json', {})).map(([id, v]) => ({ id, ...v })).sort((a, b) => a.topic.localeCompare(b.topic) || a.channel.localeCompare(b.channel));
   if (!list.length) { console.log('No new videos are waiting.'); process.exit(); }

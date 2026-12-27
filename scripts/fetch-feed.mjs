@@ -1,7 +1,7 @@
 /**
  * Collects new posts into public/feed/feed.json. Free sources only, no accounts.
  * Every run adds to what is already there, so the pile grows. A source that is down is skipped and its old posts stay.
- * Optional: put YOUTUBE_API_KEY=... in .env to read YouTube's lists through its official route, which is steadier and goes further back.
+ * Optional: put YOUTUBE_API_KEY=... in .env to look for new videos. Without it, the chosen ones come from content/videos.json.
  */
 import { XMLParser } from 'fast-xml-parser';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -70,12 +70,13 @@ function recheck(have) {
  * In channels.json, "closed" channels never add to the waiting list. View and like counts are not used: YouTube's rules don't allow it.
  */
 async function videos(have, state) {
+  // Without a key, such as on GitHub, the chosen videos come from the list saved by "npm run feed" on a computer that has one.
+  if (!KEY) { const l = readJson('content/videos.json'); for (const p of l) if (have.has(p.id)) have.set(p.id, p); return { failed: 0, posts: l }; }
   const channels = readJson('content/channels.json'), labels = readJson('content/labels.json'), picked = readJson('content/picked.json');
   const found = [];
   const res = await pool(channels, 8, async (c) => {
     const list = 'UUSH' + c.id.slice(2), rows = [];
-    if (KEY) for (const { snippet: e, contentDetails: d } of (await get(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&maxResults=50&playlistId=${list}&key=${KEY}`, { as: 'json' })).items) rows.push({ id: d.videoId, title: e.title, text: e.description, date: d.videoPublishedAt ?? e.publishedAt });
-    else for (const e of arr(xml.parse(await get(`https://www.youtube.com/feeds/videos.xml?playlist_id=${list}`)).feed?.entry)) rows.push({ id: str(e['yt:videoId']), title: str(e.title), text: str(e['media:group']?.['media:description']), date: e.published });
+    for (const { snippet: e, contentDetails: d } of (await get(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&maxResults=50&playlistId=${list}&key=${KEY}`, { as: 'json' })).items) rows.push({ id: d.videoId, title: e.title, text: e.description, date: d.videoPublishedAt ?? e.publishedAt });
     // A channel's first time brings in its older ones too. After that only recent ones are new.
     const first = !state.deep[c.id]; state.deep[c.id] = 1;
     for (const r of rows) r.recent = first || now - Date.parse(r.date) < 60 * DAY;
@@ -83,7 +84,7 @@ async function videos(have, state) {
   });
   // Chosen ones too old for those lists, such as on a new computer, are looked up by themselves.
   const listed = new Set(found.map((v) => v.id)), by = new Map(channels.map((c) => [c.name.trim(), c])), gone = Object.keys(picked).filter((id) => !listed.has(id) && !have.has('v:' + id) && !state.blocked[id]);
-  if (KEY) await pool(Array.from({ length: Math.ceil(gone.length / 50) }, (_, i) => gone.slice(i * 50, i * 50 + 50)), 4, async (ids) => {
+  await pool(Array.from({ length: Math.ceil(gone.length / 50) }, (_, i) => gone.slice(i * 50, i * 50 + 50)), 4, async (ids) => {
     for (const { id, snippet: e } of (await get(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${ids.join(',')}&key=${KEY}`, { as: 'json' })).items) { const c = by.get(picked[id].split(' | ')[0]); if (c) found.push({ id, title: e.title, text: e.description, date: e.publishedAt, c }); }
   });
   const possible = (v) => !isJunk(v.title, v.text) && !isForeign(v.title) && teaches(cleanTitle(v.title, v.c.name), v.c.strict, v.title + ' ' + v.text);
@@ -218,10 +219,12 @@ async function past(have, state) {
 export async function collect(log = console.log, onSaved = () => {}) {
   now = Date.now(); answered = 0;
   mkdirSync(dirname(OUT), { recursive: true }); mkdirSync(dirname(STATE), { recursive: true });
+  const write = (f, d) => { writeFileSync(f + '.tmp', JSON.stringify(d)); renameSync(f + '.tmp', f); };
   const read = (f, or) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return or; } };
+  if (!existsSync(OUT)) { const seed = read(join(root, 'content/seed.json')); if (seed) { write(OUT, { posts: seed.posts }); write(STATE, seed.state); } }
   const old = read(OUT, { posts: [] }), state = { blocked: {}, deep: {}, potd: {}, past: {}, nasa: 0, ...(old.posts.length ? read(STATE, {}) : {}), waiting: read(WAITING, {}) };
   const have = new Map(old.posts.filter(keepable).map((p) => [p.id, tidy(p)])); recheck(have);
-  const keep = { news: 21, demo: 150 }, write = (f, d) => { writeFileSync(f + '.tmp', JSON.stringify(d)); renameSync(f + '.tmp', f); };
+  const keep = { news: 21, demo: 150 };
   const list = () => [...have.values()].filter((p) => !keep[p.kind] || !p.date || Date.now() - Date.parse(p.date) < keep[p.kind] * DAY);
   const save = (done) => { const posts = list(); if (posts.length) { write(OUT, { updated: answered || !old.updated ? new Date().toISOString() : old.updated, posts }); if (done) { const { waiting, ...rest } = state; write(STATE, rest); write(WAITING, waiting); } /* only at the end: until then, what it lists as fetched isn't all saved */ } return posts.length; };
   const jobs = { videos, demos, news, pictures, past }, added = {};
@@ -235,4 +238,8 @@ export async function collect(log = console.log, onSaved = () => {}) {
   log(`${save(true)} posts in the pile`);
   return added;
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await collect();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await collect();
+  const v = JSON.parse(readFileSync(OUT, 'utf8')).posts.filter((p) => p.kind === 'video').sort((a, b) => a.id.localeCompare(b.id));
+  if (KEY) writeFileSync(join(root, 'content/videos.json'), '[\n' + v.map((p) => JSON.stringify(p)).join(',\n') + '\n]\n');
+}
