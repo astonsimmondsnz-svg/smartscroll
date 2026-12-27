@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { PALETTE, type CardVisual } from '../lib/cards';
+import { ACCOUNTS, PALETTE, type CardVisual } from '../lib/cards';
 import land from '../lib/land.json';
 import { useStore } from '../lib/store';
 import type { CardPost } from '../lib/types';
 import { SCENES } from '../scenes';
 import { Host } from '../scenes/Host';
+import { ago } from './Media';
 import { Icon } from '../ui/icons';
 type V<T extends CardVisual['type']> = Extract<CardVisual, { type: T }>;
 
 export function Card({ post, active }: { post: CardPost; active: boolean }) {
   const v = post.visual, plain = v.type === 'text', [open, setOpen] = useState(false), hides = v.type === 'guess' || v.type === 'myth';
+  if (v.type === 'post') return <article className="card v-post"><header className="who"><i><Icon name="you" size={24} fill /></i><p><b>{ACCOUNTS[post.topic]}</b><small>Written by AI{post.date && ` · ${ago(post.date)}`}</small></p></header><h2>{post.title}</h2><p className="text">{post.text}</p></article>;
   return (
     <article className={`card v-${v.type}${v.type === 'stat' && /^[a-z]/.test(post.title) ? ' after' : ''}`}>
       {v.type === 'myth' && <p className="tag">Myth or fact?</p>}

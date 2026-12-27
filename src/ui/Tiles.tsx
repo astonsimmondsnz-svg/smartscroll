@@ -11,7 +11,7 @@ function Art({ post }: { post: CardPost }) {
   if (v.type === 'story' && v.panels.some((p) => p.image)) return <img src={v.panels.find((p) => p.image)!.image} alt="" loading="lazy" />;
   if (v.type === 'stat') { const n = statText(v); return <em className="n" style={{ fontSize: `${Math.min(44, 150 / n.length)}cqw` }}>{n}</em>; }
   if (v.type === 'guess' || v.type === 'myth') return <em>{('big' in v && v.big) || v.art}</em>;
-  if (v.type === 'text') return null;
+  if (v.type === 'text' || v.type === 'post') return null;
   if (v.type === 'scale') { const m = Math.max(...v.items.map((i) => i.value)); return <em className="b">{v.items.slice(0, 5).map((i) => <i key={i.name} className={i.hi ? 'hi' : ''} style={{ width: `${Math.max(3, (i.value / m) * 100)}%` }} />)}</em>; }
   return <em>{v.type === 'map' ? '🗺️' : '⏳'}</em>;
 }

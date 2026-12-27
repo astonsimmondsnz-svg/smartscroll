@@ -30,6 +30,7 @@ Then open http://localhost:5180. The first start on a new computer needs `npm in
 | Short videos | YouTube Shorts from the channels in `content/channels.json` |
 | Cards | Written and drawn for this app, in `content/cards/` |
 | Short text posts | Written for this app, in `content/cards/notes.ts` |
+| Posts from SmartScroll’s own accounts | Written by AI, marked that way, one account per topic, in `content/cards/posts.ts` |
 | AI demos | Clips attached to new papers on Hugging Face |
 | News | Science, space, history and AI sites, listed in `scripts/fetch-feed.mjs` |
 | Pictures, on this day | NASA and Wikipedia |

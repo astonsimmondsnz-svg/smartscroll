@@ -11,7 +11,11 @@ export type CardVisual =
   | { type: 'story'; panels: { image?: string; text: string }[]; credit?: string }
   | { type: 'scene'; scene: string }
   /** Only words: the title is the post. */
-  | { type: 'text' };
+  | { type: 'text' }
+  /** A post from one of the app's own accounts: the title is its first line. */
+  | { type: 'post' };
+/** The app's own accounts, one per topic. No picture, and always marked as written by AI. */
+export const ACCOUNTS: Record<Topic, string> = { ai: 'SmartScroll AI', space: 'SmartScroll Space', history: 'SmartScroll History', science: 'SmartScroll Science', nature: 'SmartScroll Nature', engineering: 'SmartScroll Engineering', maths: 'SmartScroll Maths', mind: 'SmartScroll Body & Mind', cities: 'SmartScroll Cities', fitness: 'SmartScroll Fitness', world: 'SmartScroll World' };
 /** What the drawings use, made for dark. pop and alt: bright marks. soft: quiet shapes. glow: the light behind the app. */
 export interface Palette { bg: string; ink: string; pop: string; alt: string; soft: string; glow: string }
 const BASE = { bg: '#14171b', ink: '#f4f3f0' };

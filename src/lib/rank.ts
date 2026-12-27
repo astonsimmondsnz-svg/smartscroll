@@ -43,6 +43,7 @@ function appeal(p: Post, taste: Taste, recent: Post[], now: number, md: string) 
   let w = tagWeight(taste, p.tags);
   if (p.kind === 'news') w *= 0.05 + Math.exp(-age / 2.5);
   if (p.kind === 'video') w *= (1 + 1.5 * Math.exp(-age / 14));
+  if (p.kind === 'card' && p.date) w *= 0.4 + 2.6 * Math.exp(-age / 10); // posts from the app's own accounts are about news
   if (p.kind === 'demo') w *= (0.4 + Math.min(p.votes, 150) / 75) * (0.5 + Math.exp(-age / 21)) * (p.video ? 1.6 : 1);
   if (p.kind === 'past') w *= p.md === md ? 60 : 1;
   if ('promo' in p && p.promo) w *= 0.35;

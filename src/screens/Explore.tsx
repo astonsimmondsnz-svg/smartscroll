@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { ACCOUNTS } from '../lib/cards';
 import { useStore } from '../lib/store';
 import { SUBTOPICS, TOPICS, topicsOf, tagName, type Topic } from '../lib/topics';
 import type { Post } from '../lib/types';
@@ -9,7 +10,7 @@ import { PHOTO } from '../lib/youtube';
 import { TopicTiles } from './Welcome';
 type Open = (list: Post[], i: number) => void;
 const newest = (a: Post, b: Post) => (b.date ?? '').localeCompare(a.date ?? '');
-const maker = (p: Post) => (p.kind === 'video' ? p.channel : p.source.name);
+const maker = (p: Post) => (p.kind === 'video' ? p.channel : p.kind === 'card' && p.visual.type === 'post' ? `${ACCOUNTS[p.topic]} ${p.source.name}` : p.source.name);
 
 export function Explore({ on, open, topic, setTopic }: { on: boolean; open: Open; topic: Topic | null; setTopic: (t: Topic | null) => void }) {
   useEffect(() => { if (on) glowVideo(PHOTO[topic ?? 'engineering']); }, [on, topic]);
