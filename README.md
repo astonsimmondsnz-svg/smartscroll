@@ -10,12 +10,20 @@ npm start
 
 Then open http://localhost:5180. The first start on a new computer needs `npm install` first, and takes about a minute to collect posts. After that it opens at once and looks for new posts every three hours while it runs. Press Ctrl+C to stop it.
 
+## The tabs
+
+- **Feed:** a page you scroll, mixing every kind of post. A tapped video opens full screen.
+- **Reels:** one video per screen, endlessly.
+- **Explore:** topics, search and today's news.
+- **You:** saved posts, time spent, your topic mix, settings, and "Pick topics again" to see the sign-up.
+
 ## What's in the feed
 
 | Post | From |
 |---|---|
 | Short videos | YouTube Shorts from the channels in `content/channels.json` |
 | Cards | Written and drawn for this app, in `content/cards/` |
+| Short text posts | Written for this app, in `content/cards/notes.ts` |
 | AI demos | Clips attached to new papers on Hugging Face |
 | News | Science, space, history and AI sites, listed in `scripts/fetch-feed.mjs` |
 | Pictures, on this day | NASA and Wikipedia |
@@ -38,15 +46,18 @@ Likes, saved posts and history stay in the browser you use. Use **You > Save a b
 | `npm test` | Feed mix, check-ins, content rules |
 | `npm run check:cards` | Every card's source and pictures still exist |
 | `node e2e/people.mjs` | 600-post sessions for different people |
-| `node e2e/feed.mjs <folder>` | Swiping, liking and videos in a real browser |
+| `node e2e/home.mjs <folder> [parts]` | Sign-up and the Feed tab. Parts: signup, scroll, steady, watch, actions |
+| `node e2e/feed.mjs <folder> [parts]` | Reels. Parts: swipes, actions, flicks, video, desktop |
+| `node e2e/screens.mjs <folder>` | Explore, Saved and You |
+| `node e2e/look.mjs <folder>` | Pictures of a walk through the app |
 | `node e2e/checkin.mjs <folder>` | The stop and the question |
 | `node e2e/cards.mjs <folder> 390 844` | A picture of every card, and that it fits |
 | `node e2e/bugs.mjs <folder>` | Bugs that were fixed once stay fixed |
 | `node e2e/offline.mjs <folder>` | Opening with no internet |
 
-The browser checks need `npm start` running (offline starts its own). They save pictures into the folder you name.
+The browser checks need `npm start` running (offline starts its own). They save pictures into the folder you name. Run no more than three at once: on a busy computer, swipes get dropped and checks fail that would otherwise pass.
 
 ## Before sharing it with other people
 
-- The see-through layer over videos (`src/posts/Video.tsx`) makes swiping work. Check it against YouTube's rules.
+- The see-through layer over videos (`src/posts/Video.tsx`) makes swiping work, and the title and buttons sit on top of YouTube's player. Check both against YouTube's rules.
 - Message `d10` in `src/lib/messages.ts` is personal to the first user.

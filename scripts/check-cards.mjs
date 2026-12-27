@@ -12,7 +12,8 @@ for (const c of CARDS) { const m = /^https:\/\/en\.wikipedia\.org\/wiki\/([^#?]+
 const titles = [...wiki.keys()];
 for (let i = 0; i < titles.length; i += 50) { // fifty pages per request, so Wikipedia isn't hammered
   const u = 'https://en.wikipedia.org/w/api.php?' + new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', redirects: '1', prop: 'pageprops', titles: titles.slice(i, i + 50).join('|') });
-  const r = await fetch(u, { headers: UA }); if (!r.ok) { console.error(`Wikipedia answered ${r.status}. Try again in a minute.`); process.exit(2); }
+  let r; for (let n = 0; n < 4 && !r?.ok; n++) { if (n) await new Promise((w) => setTimeout(w, 3000 * n)); r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(10e3) }).catch(() => undefined); }
+  if (!r) { console.error("Couldn’t reach Wikipedia. Check the connection and try again."); process.exit(2); } if (!r.ok) { console.error(`Wikipedia answered ${r.status}. Try again in a minute.`); process.exit(2); }
   const q = (await r.json()).query, back = new Map([...(q.normalized ?? []), ...(q.redirects ?? [])].map((x) => [x.to, x.from])), first = (t) => { let x = t; for (let n = 0; n < 4 && !wiki.has(x) && back.has(x); n++) x = back.get(x); return x; };
   for (const p of q.pages) if (p.missing || p.invalid || p.pageprops?.disambiguation !== undefined) bad.push(`${wiki.get(first(p.title))?.join() ?? p.title}: “${p.title}” is ${p.missing ? 'missing' : 'only a list of meanings'}`);
 }

@@ -11,12 +11,10 @@ export function youtube(): Promise<YTApi> {
     const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { ready = null; s.remove(); no(new Error('offline')); }; document.head.append(s);
   }));
 }
-/** A video's upright still. Not every video has every size, so they're tried in order and the one that worked is remembered. */
-const SIZES = ['oardefault', 'oar2', 'hqdefault'], best = new Map<string, number>();
-export const stillUrl = (yt: string) => `https://i.ytimg.com/vi/${yt}/${SIZES[best.get(yt) ?? 0]}.jpg`;
+/** A video's stills, best first. The small one is 4:3 with the upright picture in its middle, and about a tenth of the size. */
+export const SMALL = ['vi_webp/ID/sddefault.webp', 'vi/ID/hqdefault.jpg'], BIG = ['vi_webp/ID/oar2.webp', 'vi_webp/ID/oardefault.webp'];
+export const still = (yt: string, size: string) => `https://i.ytimg.com/${size.replace('ID', yt)}`;
 /** For a missing size YouTube sends a tiny grey picture, not an error. */
 export const isStub = (i: HTMLImageElement) => i.naturalWidth <= 120;
-/** Moves on to the next size. False when there are none left. */
-export const nextStill = (yt: string, failed: string) => { const at = SIZES.findIndex((s) => failed.endsWith(`/${s}.jpg`)); if (at + 1 >= SIZES.length) return false; best.set(yt, Math.max(best.get(yt) ?? 0, at + 1)); return true; };
 /** The video whose still stands for each topic. */
-export const PHOTO: Record<Topic, string> = { ai: 'TGqnAY2KWe8', space: 'DpK7YjT7sKg', engineering: '4sIIufPqUqY', cities: 'HiA53uUb6fQ', fitness: 'rHgCRGNbG_Q', science: 'NDxrme-S2cE', nature: 'dTY-Dn2S3dQ', history: 'GjDddtT4nlI', maths: 's2k5dpgfy48', mind: 'HD9cDLgSe-o', world: 'iPDQaEP8E6o' };
+export const PHOTO: Record<Topic, string> = { ai: 'TGqnAY2KWe8', space: 'DpK7YjT7sKg', engineering: '4sIIufPqUqY', cities: 'xmqq2IsALWE', fitness: 'rHgCRGNbG_Q', science: 'NDxrme-S2cE', nature: 'dTY-Dn2S3dQ', history: 'GjDddtT4nlI', maths: 's2k5dpgfy48', mind: '_z7DkeP5WNg', world: 'iPDQaEP8E6o' };

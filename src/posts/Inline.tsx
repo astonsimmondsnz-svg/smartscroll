@@ -16,7 +16,7 @@ const Bits = ({ l }: { l: (React.ReactNode | false | '')[] }) => <p className="m
 export function Inline({ post, note, today, active, onVote, onGone, onWatch }: { post: Post; note: string; today: string; active: boolean; onVote: Vote; onGone: () => void; onWatch: () => void }) {
   const topic = note || TOPICS[post.topic].name, acts = <Acts post={post} onVote={onVote} />;
   return <article className={`hpost k-${post.kind}${post.kind === 'card' ? ' t-' + post.visual.type : ''}`} style={inks(post.topic)} data-id={post.id}>
-    {post.kind === 'video' ? <><button className="vid" onClick={onWatch} aria-label={`Play: ${post.title}`}><Still yt={post.yt} /><span className="play"><Icon name="play" size={20} fill /></span></button><div className="in"><h2>{post.title}</h2><Bits l={[post.channel + (post.promo ? ' (their own post)' : ''), topic]} />{acts}</div></>
+    {post.kind === 'video' ? <><button className="vid" onClick={onWatch} aria-label={`Play: ${post.title}`}><Still yt={post.yt} sharp /><span className="play"><Icon name="play" size={20} fill /></span></button><div className="in"><h2>{post.title}</h2><Bits l={[post.channel + (post.promo ? ' (their own post)' : ''), topic]} />{acts}</div></>
       : post.kind === 'card' ? <div className="in"><Card post={post} active={active} /><Bits l={[topic, <Source post={post}>Source: {post.source.name}</Source>]} />{acts}</div>
       : post.kind === 'news' || post.kind === 'past' ? <Brief post={post} today={today} topic={note} acts={acts} />
       : post.kind === 'demo' ? <><Clip post={post} active={active} onGone={onGone} /><div className="in"><h2>{post.title}</h2><Bits l={['New research', ago(post.date), <Source post={post}>Read the paper</Source>]} /><More text={post.text} lines={3} />{acts}</div></>
