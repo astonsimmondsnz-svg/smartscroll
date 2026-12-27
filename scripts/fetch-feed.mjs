@@ -1,7 +1,7 @@
 /**
  * Collects new posts into public/feed/feed.json. Free sources only, no accounts.
  * Every run adds to what is already there, so the pile grows. A source that is down is skipped and its old posts stay.
- * Optional: put YOUTUBE_API_KEY=... in .env to also collect each channel's older Shorts.
+ * Optional: put YOUTUBE_API_KEY=... in .env to read YouTube's lists through its official route, which is steadier and goes further back.
  */
 import { XMLParser } from 'fast-xml-parser';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { SUBTOPICS, tagsFor, topicFor } from '../src/lib/topics.ts';
 import { apod, cleanTitle, cut, decode, isDull, isJunk, isGrim, isForeign, paperText, plain, teaches, tidy, wanted } from './text.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = join(root, 'public/feed/feed.json'), STATE = join(root, '.cache/state.json');
+const OUT = join(root, 'public/feed/feed.json'), STATE = join(root, '.cache/state.json'), WAITING = join(root, '.cache/waiting.json');
 if (existsSync(join(root, '.env'))) process.loadEnvFile(join(root, '.env'));
 const KEY = process.env.YOUTUBE_API_KEY;
 const UA = 'SmartScrollFeed/0.1 (personal feed reader)';
@@ -58,51 +58,48 @@ const readJson = (f) => JSON.parse(readFileSync(join(root, f), 'utf8'));
 const labelled = (tags) => { const l = tags.split(',').filter((g) => SUBTOPICS[g]); return { topic: SUBTOPICS[l[0]][0], tags: l }; };
 /** Every video in the pile goes through the current channel list and labels, so a change there also cleans up old posts. */
 function recheck(have) {
-  const labels = readJson('content/labels.json'), by = new Map(readJson('content/channels.json').map((c) => [c.name, c]));
+  const labels = readJson('content/labels.json'), picked = readJson('content/picked.json'), by = new Map(readJson('content/channels.json').map((c) => [c.name, c]));
   for (const [id, p] of have) if (p.kind === 'video') {
     const l = labels[p.yt], c = by.get(p.channel);
-    if (l === 'x' || !c || (!l && (c.closed || !teaches(p.title, c.strict)))) have.delete(id);
-    else if (l) have.set(id, { ...p, ...labelled(l) });
+    if (l === 'x' || !c || !picked[p.yt]) have.delete(id);
+    else { const { pop, ...q } = p; have.set(id, { ...q, ...(l && labelled(l)) }); }
   }
 }
 /**
- * Is a new video good enough? Its viewers decide: enough of them, and not far fewer than the channel usually gets. Very new ones wait until there is something to go on.
- * In channels.json, "trusted" channels skip the wait, and "closed" ones only show videos already chosen by hand in labels.json.
+ * Videos are chosen by hand: only ones listed in content/picked.json get in. New ones that look possible are put in .cache/waiting.json, for "npm run pick".
+ * In channels.json, "closed" channels never add to the waiting list. View and like counts are not used: YouTube's rules don't allow it.
  */
-const proven = (v, c, usual) => c.trusted || (now - Date.parse(v.date) > 2 * DAY && v.views >= (['ai', 'cities'].includes(c.topic) ? 4e4 : 1e5) && (v.views >= usual * 0.4 || v.views >= 1e6));
 async function videos(have, state) {
-  const channels = readJson('content/channels.json'), labels = readJson('content/labels.json');
+  const channels = readJson('content/channels.json'), labels = readJson('content/labels.json'), picked = readJson('content/picked.json');
   const found = [];
   const res = await pool(channels, 8, async (c) => {
     const list = 'UUSH' + c.id.slice(2), rows = [];
-    const f = xml.parse(await get(`https://www.youtube.com/feeds/videos.xml?playlist_id=${list}`)).feed;
-    for (const e of arr(f?.entry)) rows.push({ id: str(e['yt:videoId']), title: str(e.title), text: str(e['media:group']?.['media:description']), date: e.published, views: +(e['media:group']?.['media:community']?.['media:statistics']?.['@views'] ?? 0) });
-    const usual = (l) => l.map((x) => x.views).filter(Boolean).sort((a, b) => a - b)[Math.floor(l.length / 2)] || 0, mid = usual(rows);
-    if (KEY && !state.deep[c.id]) {
-      let token = ''; const old = [];
-      for (let page = 0; page < 4; page++) {
-        const d = await get(`https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=50&playlistId=${list}&pageToken=${token}&key=${KEY}`, { as: 'json' });
-        const ids = d.items.map((e) => e.contentDetails.videoId);
-        if (ids.length) for (const e of (await get(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,status&id=${ids.join(',')}&key=${KEY}`, { as: 'json' })).items) if (e.status?.embeddable !== false) old.push({ id: e.id, ok: true, title: e.snippet.title, text: e.snippet.description, date: e.snippet.publishedAt, views: +(e.statistics?.viewCount ?? 0) });
-        if (!(token = d.nextPageToken ?? '')) break;
-      }
-      // Only the ones that did well for this channel: older and unpopular is rarely worth it.
-      const m = usual(old), known = new Set(rows.map((x) => x.id)); rows.push(...old.filter((x) => !known.has(x.id) && x.views >= m).sort((a, b) => b.views - a.views).slice(0, 30));
-      state.deep[c.id] = 1;
-    }
-    for (const r of rows) found.push({ ...r, c, good: !c.closed && proven(r, c, mid), ...(mid && r.views && now - Date.parse(r.date) > 2 * DAY && { pop: Math.round((r.views / mid) * 100) / 100 }) });
+    if (KEY) for (const { snippet: e, contentDetails: d } of (await get(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&maxResults=50&playlistId=${list}&key=${KEY}`, { as: 'json' })).items) rows.push({ id: d.videoId, title: e.title, text: e.description, date: d.videoPublishedAt ?? e.publishedAt });
+    else for (const e of arr(xml.parse(await get(`https://www.youtube.com/feeds/videos.xml?playlist_id=${list}`)).feed?.entry)) rows.push({ id: str(e['yt:videoId']), title: str(e.title), text: str(e['media:group']?.['media:description']), date: e.published });
+    // A channel's first time brings in its older ones too. After that only recent ones are new.
+    const first = !state.deep[c.id]; state.deep[c.id] = 1;
+    for (const r of rows) r.recent = first || now - Date.parse(r.date) < 60 * DAY;
+    for (const r of rows) found.push({ ...r, c });
   });
-  const seen = new Set(), fresh = found.filter((v) => v.id && !seen.has(v.id) && seen.add(v.id) && !have.has('v:' + v.id) && !state.blocked[v.id] && labels[v.id] !== 'x' && (labels[v.id] || (v.good && !isJunk(v.title, v.text) && !isForeign(v.title) && teaches(cleanTitle(v.title, v.c.name), v.c.strict, v.title + ' ' + v.text))));
-  for (const v of found) { const p = have.get('v:' + v.id); if (p) have.set(p.id, { ...p, ...(v.pop && { pop: v.pop }), ...(!labels[v.id] && (({ tags }) => ({ tags, topic: topicFor(tags, v.c.topic, !!v.c.mixed) }))({ tags: tagsFor(p.title, v.text, v.c.topic) })) }); }
+  // Chosen ones too old for those lists, such as on a new computer, are looked up by themselves.
+  const listed = new Set(found.map((v) => v.id)), by = new Map(channels.map((c) => [c.name.trim(), c])), gone = Object.keys(picked).filter((id) => !listed.has(id) && !have.has('v:' + id) && !state.blocked[id]);
+  if (KEY) await pool(Array.from({ length: Math.ceil(gone.length / 50) }, (_, i) => gone.slice(i * 50, i * 50 + 50)), 4, async (ids) => {
+    for (const { id, snippet: e } of (await get(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${ids.join(',')}&key=${KEY}`, { as: 'json' })).items) { const c = by.get(picked[id].split(' | ')[0]); if (c) found.push({ id, title: e.title, text: e.description, date: e.publishedAt, c }); }
+  });
+  const possible = (v) => !isJunk(v.title, v.text) && !isForeign(v.title) && teaches(cleanTitle(v.title, v.c.name), v.c.strict, v.title + ' ' + v.text);
+  const seen = new Set(), unseen = found.filter((v) => v.id && !seen.has(v.id) && seen.add(v.id) && !have.has('v:' + v.id) && !state.blocked[v.id] && labels[v.id] !== 'x');
+  const fresh = unseen.filter((v) => picked[v.id]);
+  for (const v of unseen) if (v.recent && !picked[v.id] && !v.c.closed && possible(v) && wanted({ kind: 'video', title: v.title, text: cut(v.text, 400), tags: [] })) state.waiting[v.id] = { channel: v.c.name, title: cleanTitle(v.title, v.c.name), topic: v.c.topic, date: iso(v.date) };
+  for (const id in state.waiting) if (picked[id] || labels[id] === 'x' || !channels.some((c) => c.name === state.waiting[id].channel)) delete state.waiting[id];
+  for (const v of found) { const p = have.get('v:' + v.id); if (p && !labels[v.id]) { const tags = tagsFor(p.title, v.text, v.c.topic); have.set(p.id, { ...p, tags, topic: topicFor(tags, v.c.topic, !!v.c.mixed) }); } }
   // YouTube says here whether a video may be played on other sites.
   const ok = await pool(fresh, 6, async (v) => {
-    if (v.ok) return true;
     try { await get(`https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/shorts/${v.id}`, { as: 'json' }); return true; }
     catch (e) { if ([400, 401, 403, 404].includes(e.status)) state.blocked[v.id] = 1; throw e; }
   });
-  return { failed: res.failed, posts: fresh.filter((_, i) => ok[i]).map(({ id, title, text, date, c, pop }) => {
+  return { failed: res.failed, posts: fresh.filter((_, i) => ok[i]).map(({ id, title, text, date, c }) => {
     const t = cleanTitle(title, c.name), auto = tagsFor(title, text, c.topic), { topic, tags } = labels[id] ? labelled(labels[id]) : { tags: auto, topic: topicFor(auto, c.topic, !!c.mixed) };
-    return { id: 'v:' + id, kind: 'video', yt: id, title: t, topic, tags, channel: c.name, ...(pop && { pop }), ...(c.promo && { promo: true }), source: { name: c.name, url: `https://www.youtube.com/shorts/${id}` }, date: iso(date) };
+    return { id: 'v:' + id, kind: 'video', yt: id, title: t, topic, tags, channel: c.name, ...(c.promo && { promo: true }), source: { name: c.name, url: `https://www.youtube.com/shorts/${id}` }, date: iso(date) };
   }).filter((p) => p.title.length > 7) };
 }
 
@@ -222,11 +219,11 @@ export async function collect(log = console.log, onSaved = () => {}) {
   now = Date.now(); answered = 0;
   mkdirSync(dirname(OUT), { recursive: true }); mkdirSync(dirname(STATE), { recursive: true });
   const read = (f, or) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return or; } };
-  const old = read(OUT, { posts: [] }), state = { blocked: {}, deep: {}, potd: {}, past: {}, nasa: 0, ...(old.posts.length ? read(STATE, {}) : {}) };
+  const old = read(OUT, { posts: [] }), state = { blocked: {}, deep: {}, potd: {}, past: {}, nasa: 0, ...(old.posts.length ? read(STATE, {}) : {}), waiting: read(WAITING, {}) };
   const have = new Map(old.posts.filter(keepable).map((p) => [p.id, tidy(p)])); recheck(have);
   const keep = { news: 21, demo: 150 }, write = (f, d) => { writeFileSync(f + '.tmp', JSON.stringify(d)); renameSync(f + '.tmp', f); };
   const list = () => [...have.values()].filter((p) => !keep[p.kind] || !p.date || Date.now() - Date.parse(p.date) < keep[p.kind] * DAY);
-  const save = (done) => { const posts = list(); if (posts.length) { write(OUT, { updated: answered || !old.updated ? new Date().toISOString() : old.updated, posts }); if (done) write(STATE, state); /* only at the end: until then, what it lists as fetched isn't all saved */ } return posts.length; };
+  const save = (done) => { const posts = list(); if (posts.length) { write(OUT, { updated: answered || !old.updated ? new Date().toISOString() : old.updated, posts }); if (done) { const { waiting, ...rest } = state; write(STATE, rest); write(WAITING, waiting); } /* only at the end: until then, what it lists as fetched isn't all saved */ } return posts.length; };
   const jobs = { videos, demos, news, pictures, past }, added = {};
   const only = process.env.ONLY?.split(','); // ONLY=videos npm run feed
   await Promise.all(Object.entries(jobs).filter(([n]) => !only || only.includes(n)).map(async ([name, job]) => {

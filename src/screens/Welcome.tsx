@@ -11,13 +11,13 @@ import { Still } from '../ui/Still';
 
 const flip = <T,>(l: T[], x: T) => (l.includes(x) ? l.filter((y) => y !== x) : [...l, x]);
 export const TopicTiles = ({ picked, onTap }: { picked?: Topic[]; onTap: (t: Topic) => void }) => <div className="topics">{TOPIC_IDS.map((t) => { const on = picked?.includes(t); return <button key={t} className={on ? 'on' : ''} aria-pressed={picked ? !!on : undefined} style={inks(t)} onClick={() => onTap(t)}><Still yt={PHOTO[t]} /><b>{TOPICS[t].name}</b>{on && <s><Icon name="check" size={17} /></s>}</button>; })}</div>;
-/** Good ones to judge at sign-up, chosen by hand. If they're ever gone, popular ones stand in. */
+/** Good ones to judge at sign-up, chosen by hand. If they're ever gone, others stand in. */
 const GOOD = new Set('TGqnAY2KWe8 _gbDFq5h9KI VmBS2N1FzmE dHW0eJA9cwA r8WOK_m8UVI Dn5dCPg_yTc dfEqoWYLjBk BmH6Rr4hwRI CsEV7ryCJ9A tNLV1n2-vCM JesFQDW7N9w 2yiRyAipXe8 aFrxX0piI4w ebG1QNz_W84 J9CvdSvz6sc s2k5dpgfy48 2QSkkhbl3v4 c1b6adSrK3g hiIIGMeMEuE 67LFeTgFv3Y W9-m9PH6NTE rHgCRGNbG_Q El8P1hp7lRQ lKMQhH4_dN8 iPDQaEP8E6o 2zwOJdl0xSA H7e43lhxd4Y pb9g6osg2aY KDJvrwAQ27I bT0EkuIfq5s DFUbtPq1CIk h2V3r7oBeMI U3O1nzSojnc 2yrYB8WBXLw M5WZ_7XjGP8 XubpWLQbqZg arDChGn9LJI QcIARYCNrbA C_lm5Si34XU Frs8uebdfMc TSXVcb2Wc9k'.split(' '));
 /** How many videos to judge. With only a few, a run of lucky ones says nothing. */
 const RATE = 10;
 /** Videos to judge, none judged before: every picked topic in turn, each by someone different, and new subjects within a topic before ones already shown. */
 function toRate(picks: Topic[], subs: string[]): VideoPost[] {
-  const { posts, reactions } = get(), out: VideoPost[] = [], score = (p: VideoPost) => Math.min(4, p.pop ?? 1) * (0.5 + Math.random()) * (p.tags.some((g) => subs.includes(g)) ? 3 : 1) * (GOOD.has(p.yt) ? 50 : 1), wants: (Topic | undefined)[] = picks.length ? [...picks].sort(() => Math.random() - 0.5) : [...TOPIC_IDS].sort(() => Math.random() - 0.5);
+  const { posts, reactions } = get(), out: VideoPost[] = [], score = (p: VideoPost) => (0.5 + Math.random()) * (p.tags.some((g) => subs.includes(g)) ? 3 : 1) * (GOOD.has(p.yt) ? 50 : 1), wants: (Topic | undefined)[] = picks.length ? [...picks].sort(() => Math.random() - 0.5) : [...TOPIC_IDS].sort(() => Math.random() - 0.5);
   const all = posts.filter((p): p is VideoPost => p.kind === 'video' && !p.promo && !reactions.has(p.id)).map((p) => [p, score(p)] as const).sort((a, b) => b[1] - a[1]).map(([p]) => p);
   for (let i = 0; i < RATE; i++) { const t = wants[i % wants.length], ok = (p: VideoPost) => !out.some((o) => o === p || o.channel === p.channel), fresh = (p: VideoPost) => !out.some((o) => o.tags.some((g) => p.tags.includes(g))), p = all.find((p) => ok(p) && t && p.topic === t && fresh(p)) ?? all.find((p) => ok(p) && t && p.topic === t) ?? all.find((p) => ok(p) && (!picks.length || topicsOf(p).some((x) => picks.includes(x)))) ?? all.find(ok); if (p) out.push(p); }
   return out;

@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "feed": "node scripts/fetch-feed.mjs",
+    "pick": "node scripts/pick.mjs",
     "check:cards": "node scripts/check-cards.mjs"
   },
   "dependencies": {

@@ -32,14 +32,14 @@ Likes, saved posts and history stay in the browser you use. Use **You > Save a b
 
 ## Changing things
 
-- **Channels:** add or remove a line in `content/channels.json`. The id is the part of a channel's address that starts with `UC`. `mixed` means it covers several subjects; `strict` means only videos whose title says what they explain get in. `trusted` means new videos go straight in. `closed` means only videos already listed in `content/labels.json`.
-- **Quality:** a new video from any other channel waits two days, then needs enough viewers (100,000, or 40,000 for AI and cities) and not far fewer than that channel usually gets. See `proven` in `scripts/fetch-feed.mjs`.
+- **Channels:** add or remove a line in `content/channels.json`. The id is the part of a channel's address that starts with `UC`. `mixed` means it covers several subjects; `strict` means only videos whose title says what they explain get in. `closed` means no new videos, only ones already chosen.
+- **New videos:** every video is chosen by hand and listed in `content/picked.json`. New ones wait until someone looks: `npm run pick` makes pictures of them, and `npm run pick -- 0-3,7` puts those numbers in and leaves out the rest. View and like counts aren't used, because YouTube's rules don't allow it.
 - **Nothing gross:** `isGross`, `HEAVY` and `BLEAK` in `scripts/text.mjs` keep out real bodies, surgery, parasites, disasters and deaths. They read titles and descriptions, not the pictures, so a new channel needs looking at before it is added.
 - **Labels:** `content/labels.json` holds subjects chosen by hand for each video, and `"x"` for ones left out. They beat the automatic ones.
 - **Quick refresh:** `ONLY=videos npm run feed` collects only videos.
 - **Check-in messages:** `src/lib/messages.ts`.
 - **What gets left out** (violence, adverts, papers only researchers can read): `scripts/text.mjs`.
-- **Older videos:** a free YouTube key adds each channel's back catalogue. Put `YOUTUBE_API_KEY=...` in a file called `.env`.
+- **YouTube key (free):** reads each channel's list through YouTube's official route. Without it, a public feed is used, which is sometimes down. Put `YOUTUBE_API_KEY=...` in a file called `.env`.
 
 ## Checks
 
