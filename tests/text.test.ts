@@ -35,4 +35,8 @@ describe('what gets into the feed', () => {
     expect(tagsFor('First images from the Nancy Grace Roman Space Telescope', '', 'engineering')).not.toContain('ancient-rome');
     expect(tagsFor('Which Grip Is Best For The Lats?', '', 'fitness')).toContain('training');
   });
+  it('leaves out anything gross or upsetting, on every kind of post', () => {
+    for (const [k, t] of [['video', 'Inside a real cadaver foot'], ['video', 'You swallowed a tapeworm'], ['past', 'Parts of the dismembered body were found.'], ['past', 'An earthquake struck the coast.'], ['picture', 'Pig heads in a market'], ['news', 'Floods kill at least 115'], ['news', 'Mesolithic skull may have been a trophy']]) expect(wanted(post(k, t)), t).toBe(false);
+    for (const [k, t] of [['video', 'How the first atomic bomb worked'], ['video', 'What If You Never Slept?'], ['video', 'Jumping spider seduction'], ['past', 'Mount Etna in Sicily began erupting.'], ['news', 'Scientists build a brain implant']]) expect(wanted(post(k, t)), t).toBe(true);
+  });
 });

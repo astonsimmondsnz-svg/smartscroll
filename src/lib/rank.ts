@@ -125,10 +125,12 @@ export class Feed {
   shelf(taste: Taste, now = Date.now(), want = 6): { topic: Topic; picks: Picked[] } | null {
     const fav = favourites(taste), last = this.shelved.slice(-Math.min(4, Math.ceil(fav.length / 2)));
     let open = fav.length > 1 ? fav.filter((t) => !last.includes(t)) : fav;
-    while (open.length) {
+    let rest = fav.filter((t) => !open.includes(t)); // had a row lately: only when the others have nothing new
+    while (open.length || rest.length) {
+      if (!open.length) { open = rest; rest = []; }
       const topic = draw(open, (t) => topicWeight(taste, t), this.rng) ?? open[0], who = new Set<string>(); open = open.filter((t) => t !== topic);
-      const l = this.fresh(topic, 'video', taste).filter((p) => p.topic === topic && p.date && now - Date.parse(p.date) < 30 * DAY).sort((a, b) => b.date!.localeCompare(a.date!)).filter((p) => !who.has(maker(p)) && who.add(maker(p))).slice(0, want);
-      if (l.length < 4) continue;
+      const l = this.fresh(topic, 'video', taste).filter((p) => p.topic === topic && p.date && now - Date.parse(p.date) < 60 * DAY).sort((a, b) => b.date!.localeCompare(a.date!)).filter((p) => !who.has(maker(p)) && who.add(maker(p))).slice(0, want);
+      if (l.length < 3) continue;
       this.shelved.push(topic);
       return { topic, picks: l.map((post) => { const was = this.seen.get(post.id); this.seen.set(post.id, now); return { post, was, why: 'favourite' as const }; }) };
     }

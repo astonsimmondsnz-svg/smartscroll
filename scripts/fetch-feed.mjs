@@ -61,10 +61,15 @@ function recheck(have) {
   const labels = readJson('content/labels.json'), by = new Map(readJson('content/channels.json').map((c) => [c.name, c]));
   for (const [id, p] of have) if (p.kind === 'video') {
     const l = labels[p.yt], c = by.get(p.channel);
-    if (l === 'x' || (!l && (!c || !teaches(p.title, c.strict)))) have.delete(id);
+    if (l === 'x' || !c || (!l && (c.closed || !teaches(p.title, c.strict)))) have.delete(id);
     else if (l) have.set(id, { ...p, ...labelled(l) });
   }
 }
+/**
+ * Is a new video good enough? Its viewers decide: enough of them, and not far fewer than the channel usually gets. Very new ones wait until there is something to go on.
+ * In channels.json, "trusted" channels skip the wait, and "closed" ones only show videos already chosen by hand in labels.json.
+ */
+const proven = (v, c, usual) => c.trusted || (now - Date.parse(v.date) > 2 * DAY && v.views >= (['ai', 'cities'].includes(c.topic) ? 4e4 : 1e5) && (v.views >= usual * 0.4 || v.views >= 1e6));
 async function videos(have, state) {
   const channels = readJson('content/channels.json'), labels = readJson('content/labels.json');
   const found = [];
@@ -85,9 +90,9 @@ async function videos(have, state) {
       const m = usual(old), known = new Set(rows.map((x) => x.id)); rows.push(...old.filter((x) => !known.has(x.id) && x.views >= m).sort((a, b) => b.views - a.views).slice(0, 30));
       state.deep[c.id] = 1;
     }
-    for (const r of rows) found.push({ ...r, c, ...(mid && r.views && now - Date.parse(r.date) > 2 * DAY && { pop: Math.round((r.views / mid) * 100) / 100 }) });
+    for (const r of rows) found.push({ ...r, c, good: !c.closed && proven(r, c, mid), ...(mid && r.views && now - Date.parse(r.date) > 2 * DAY && { pop: Math.round((r.views / mid) * 100) / 100 }) });
   });
-  const seen = new Set(), fresh = found.filter((v) => v.id && !seen.has(v.id) && seen.add(v.id) && !have.has('v:' + v.id) && !state.blocked[v.id] && labels[v.id] !== 'x' && (labels[v.id] || (!isJunk(v.title, v.text) && !isForeign(v.title) && teaches(cleanTitle(v.title, v.c.name), v.c.strict, v.title + ' ' + v.text))));
+  const seen = new Set(), fresh = found.filter((v) => v.id && !seen.has(v.id) && seen.add(v.id) && !have.has('v:' + v.id) && !state.blocked[v.id] && labels[v.id] !== 'x' && (labels[v.id] || (v.good && !isJunk(v.title, v.text) && !isForeign(v.title) && teaches(cleanTitle(v.title, v.c.name), v.c.strict, v.title + ' ' + v.text))));
   for (const v of found) { const p = have.get('v:' + v.id); if (p) have.set(p.id, { ...p, ...(v.pop && { pop: v.pop }), ...(!labels[v.id] && (({ tags }) => ({ tags, topic: topicFor(tags, v.c.topic, !!v.c.mixed) }))({ tags: tagsFor(p.title, v.text, v.c.topic) })) }); }
   // YouTube says here whether a video may be played on other sites.
   const ok = await pool(fresh, 6, async (v) => {

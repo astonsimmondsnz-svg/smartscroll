@@ -2,8 +2,8 @@ import { mkdirSync } from 'node:fs'; import { chromium } from 'playwright';
 export const URL0 = process.env.URL0 ?? 'http://localhost:5180/';
 export async function open(dir, { phone = true, size = [390, 844], settings, fake = true, init, sw = false } = {}) {
   mkdirSync(dir, { recursive: true });
-  const b = await chromium.launch({ channel: 'chromium', args: [...(phone ? ['--force-device-scale-factor=2'] : []), '--mute-audio'] });
-  const ctx = await b.newContext({ viewport: { width: size[0], height: size[1] }, isMobile: phone, hasTouch: phone, locale: 'en-NZ', timezoneId: 'Pacific/Auckland', serviceWorkers: sw ? 'allow' : 'block' });
+  const b = await chromium.launch({ channel: 'chromium', args: [...(phone ? ['--force-device-scale-factor=2'] : []), '--mute-audio'] /* with deviceScaleFactor below: with only one of the two, YouTube's player comes out at the wrong size */ });
+  const ctx = await b.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone, locale: 'en-NZ', timezoneId: 'Pacific/Auckland', serviceWorkers: sw ? 'allow' : 'block' });
   if (settings) await ctx.addInitScript((s) => { if (!localStorage.getItem('ss:settings')) localStorage.setItem('ss:settings', JSON.stringify(s)); }, settings);
   if (init) await ctx.addInitScript(init);
   void fake; const page = await ctx.newPage(), errors = []; page.setDefaultTimeout(8000);

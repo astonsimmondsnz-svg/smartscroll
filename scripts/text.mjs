@@ -12,6 +12,11 @@ const JUNK = /\b(merch|giveaway|discount|coupon|promo code|black friday|cyber mo
 const SHOP = /\breview:|\breview$|^review\b|\bsave \$|\blive!|\b(price|priced|per month|subscription)\b|\$\d+ (off|per)/i;
 export const isJunk = (title, text = '') => JUNK.test(title) || SHOP.test(title) || /#(ad|sponsored)\b/i.test(title + ' ' + text) || title.replace(/#\S+/g, '').trim().length < 8;
 export const isGrim = (t) => /\b(suicide|mass shooting|gunm[ae]n|shot dead|terror\w*|rape\w*|sexual\w*|genocide|massacres?\w*|lynch\w*|bomb(ing|ings|ed)|hijack\w*|murder\w*|serial killer|beheaded|car bomb|stabb\w+|pogrom|ethnic cleansing|nude|naked|corpses?|execut(ed|ion)|holocaust|concentration camp|school shooting|killing (all|\d))\b/i.test(t);
+/** Things that turn stomachs or upset people: real bodies, surgery, parasites, disasters with victims. Applied to every kind of post. */
+const GROSS = /\b(cadavers?|dissect\w*|autops\w*|embalm\w*|mummif\w*|mummy|mummies|decapitat\w*|dismember\w*|amputat\w*|gangren\w*|gruesome|gory|gore|disembowel\w*|entrails|intestines?|surger(y|ies)|surgical|open[- ]heart|transplants?|organ donors?|corpses?|human remains|skeletal remains|dead bod(y|ies)|severed (heads?|limbs?|hands?|feet|ears?|arms?|legs?)|severed part|rotting|decompos\w*|maggots?|tapeworms?|parasit\w*|botfl(y|ies)|bed ?bugs?|leech\w*|ticks? bites?|lice|pus|pimples?|cysts?|tumou?rs?|abscess\w*|wounds?|vomit\w*|feces|faeces|diarrh\w*|cannibal\w*|human sacrifices?|tortur\w*|hanged|(by|death by) hanging|abortions?|miscarriage|overdos\w*|self-harm|child abuse|abused?|roadkill|(pig|goat|sheep|animal|cow) heads?|slaughterhouse|under (your|the) skin|skinned|flesh-eating|flayed)\b/i;
+/** Fine in a lesson, but not something to meet while relaxing: disasters in the history posts, deaths and bones in the news. */
+const HEAVY = /\b(earthquakes?|tsunamis?|epidemics?|bubonic|manslaughter|bombard\w*|strafing|(set off|dropped|planted) .{0,12}bombs?|bomb was planted|internment|smoking)\b/i, BLEAK = /\b(kill|skulls?|skeletons?|cemeter(y|ies)|graves?|burials?|cesspit|flood-wrecked)\b/i;
+export const isGross = (t) => GROSS.test(t);
 /** Events that are only names and dates: sport, elections, treaties, crashes. */
 export const isDull = (t, year) => year > 1998 || /\b(fifa|cup|football|cricket|baseball|basketball|hockey|championships?|league|tournament|olympics?|wrestl\w*|grand prix|elected|elections?|referendum|parliament|legislature|prime minister|sworn in|inaugurated|treaty|signed|ceasefire|independence|constitution|coup|protest\w*|demonstrat\w+|strikes?|crash(ed|es)?|derail\w*|collided|tornado|fatally|assassinat\w*|killing|capital of|selected as|premiered|sitcom|album|episode|broadcast|diocese|bishop|archbishop|consecrated|provincial?)\b/i.test(t);
 /** Deaths, attacks and little-known battles. A few battles everyone should know stay in. */
@@ -56,10 +61,11 @@ export function tidy(p) {
 }
 /** The last word on every post, new or already collected. */
 export function wanted(p) {
-  if (p.kind === 'past') return !isGrim(p.title) && !isViolent(p.title);
-  if (p.kind === 'news') return !/\b(brought to you by|sponsored (article|content|post)|paid (post|content))\b/i.test(p.text ?? '') && !/\b(air ?force|missiles?|airspace|military|warplanes?|fighter jets?|weapons?|police|lawsuit|sues)\b/i.test(p.title) && !isJunk(p.title) && !isGrim(p.title) && !/\b(killed|kills|dead|deadly|deaths?|murder\w*|war)\b/i.test(p.title);
+  if (isGross(p.title + ' ' + (p.text ?? ''))) return false;
+  if (p.kind === 'past') return !HEAVY.test(p.title) && !isGrim(p.title) && !isViolent(p.title);
+  if (p.kind === 'news') return !BLEAK.test(p.title) && !/\b(brought to you by|sponsored (article|content|post)|paid (post|content))\b/i.test(p.text ?? '') && !/\b(air ?force|missiles?|airspace|military|warplanes?|fighter jets?|weapons?|police|lawsuit|sues)\b/i.test(p.title) && !isJunk(p.title) && !isGrim(p.title) && !/\b(killed|kills|dead|deadly|deaths?|murder\w*|war)\b/i.test(p.title);
   if (p.kind === 'demo') return !isJargon(p.title, p.votes);
-  if (p.kind === 'picture') return !isGrim(p.title + ' ' + p.text);
+  if (p.kind === 'picture') return !HEAVY.test(p.title) && !isGrim(p.title + ' ' + p.text);
   return !isGrim(p.title);
 }
 

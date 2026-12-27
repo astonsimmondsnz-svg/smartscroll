@@ -32,7 +32,9 @@ Likes, saved posts and history stay in the browser you use. Use **You > Save a b
 
 ## Changing things
 
-- **Channels:** add or remove a line in `content/channels.json`. The id is the part of a channel's address that starts with `UC`. `mixed` means it covers several subjects; `strict` means only videos whose title says what they explain get in.
+- **Channels:** add or remove a line in `content/channels.json`. The id is the part of a channel's address that starts with `UC`. `mixed` means it covers several subjects; `strict` means only videos whose title says what they explain get in. `trusted` means new videos go straight in. `closed` means only videos already listed in `content/labels.json`.
+- **Quality:** a new video from any other channel waits two days, then needs enough viewers (100,000, or 40,000 for AI and cities) and not far fewer than that channel usually gets. See `proven` in `scripts/fetch-feed.mjs`.
+- **Nothing gross:** `isGross`, `HEAVY` and `BLEAK` in `scripts/text.mjs` keep out real bodies, surgery, parasites, disasters and deaths. They read titles and descriptions, not the pictures, so a new channel needs looking at before it is added.
 - **Labels:** `content/labels.json` holds subjects chosen by hand for each video, and `"x"` for ones left out. They beat the automatic ones.
 - **Quick refresh:** `ONLY=videos npm run feed` collects only videos.
 - **Check-in messages:** `src/lib/messages.ts`.
@@ -59,5 +61,5 @@ The browser checks need `npm start` running (offline starts its own). They save 
 
 ## Before sharing it with other people
 
-- The see-through layer over videos (`src/posts/Video.tsx`) makes swiping work, and the title and buttons sit on top of YouTube's player. Check both against YouTube's rules.
+- The see-through layer over videos (`src/posts/Video.tsx`) makes swiping work, and the title and buttons sit on top of YouTube's player. The player is also made taller than its frame so that YouTube's own title, info boxes and Shorts logo fall outside it (`.video .frame` in `src/styles.css`). Check all of these against YouTube's rules; the last one will probably have to go.
 - Message `d10` in `src/lib/messages.ts` is personal to the first user.

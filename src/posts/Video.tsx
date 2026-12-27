@@ -6,10 +6,9 @@ import { Icon } from '../ui/icons';
 import { Still } from '../ui/Still';
 
 /**
- * On touchscreens a see-through layer sits over the player, because swipes that start on YouTube's player often get lost.
- * With a mouse there is no layer. BEFORE ANY PUBLIC RELEASE: check this, and the title and buttons that sit over the video, against YouTube's rules on covering the player.
+ * A see-through layer sits over the player. Swipes that start on YouTube's player often get lost, and a mouse over it brings up YouTube's own title, links and like buttons on top of ours.
+ * BEFORE ANY PUBLIC RELEASE: check this, and the title and buttons that sit over the video, against YouTube's rules on covering the player.
  */
-const TOUCH = matchMedia('(pointer: coarse)').matches;
 /** The first player has a lot to fetch. Until it plays, the ones waiting above and below hold back, so they don't slow it down. */
 let warm: () => void; const firstPlay = new Promise<void>((ok) => { warm = ok; });
 export function Video({ post, active, onGone }: { post: VideoPost; active: boolean; onGone: () => void }) {
@@ -48,7 +47,7 @@ export function Video({ post, active, onGone }: { post: VideoPost; active: boole
     <div className="video">
       <div className="poster"><Still yt={post.yt} sharp /></div>
       <div ref={box} className={'frame' + (playing ? ' on' : '')} title={post.title} />
-      {TOUCH && <button className="layer" aria-label={paused ? 'Play video' : 'Pause video'} onClick={() => { const p = player.current; if (!p) return; if (p.getPlayerState() === 1) p.pauseVideo(); else p.playVideo(); }}>{paused && active && <span><Icon name="play" size={38} fill /></span>}</button>}
+      {<button className="layer" aria-label={paused ? 'Play video' : 'Pause video'} onClick={() => { const p = player.current; if (!p) return; if (p.getPlayerState() === 1) p.pauseVideo(); else p.playVideo(); }}>{paused && active && <span><Icon name="play" size={38} fill /></span>}</button>}
       {active && !playing && !slow && <div className="spinner" aria-label="Loading video" />}
       {slow && !playing && <div className="stuck"><p>This video isn’t loading.</p><button className="btn" onClick={() => { setSlow(false); setReady(false); setTries(tries + 1); }}>Try again</button></div>}
     </div>
