@@ -34,7 +34,7 @@ Likes, saved posts and history stay in the browser you use. Use **You > Save a b
 
 - **Channels:** add or remove a line in `content/channels.json`. The id is the part of a channel's address that starts with `UC`. `mixed` means it covers several subjects; `strict` means only videos whose title says what they explain get in. `closed` means no new videos, only ones already chosen.
 - **New videos:** every video is chosen by hand and listed in `content/picked.json`. New ones wait until someone looks: `npm run pick` makes pictures of them, and `npm run pick -- 0-3,7` puts those numbers in and leaves out the rest. View and like counts aren't used, because YouTube's rules don't allow it.
-- **Nothing gross:** `isGross`, `HEAVY` and `BLEAK` in `scripts/text.mjs` keep out real bodies, surgery, parasites, disasters and deaths. They read titles and descriptions, not the pictures, so a new channel needs looking at before it is added.
+- **Nothing gross:** `isGross`, `HEAVY` and `BLEAK` in `scripts/text.mjs` keep out dissection, gore, surgery, parasites, disasters and deaths. Talking about death, mummies and skeletons is fine. They read titles and descriptions, not the pictures, so a new channel needs looking at before it is added.
 - **Labels:** `content/labels.json` holds subjects chosen by hand for each video, and `"x"` for ones left out. They beat the automatic ones.
 - **Quick refresh:** `ONLY=videos npm run feed` collects only videos.
 - **Check-in messages:** `src/lib/messages.ts`.
