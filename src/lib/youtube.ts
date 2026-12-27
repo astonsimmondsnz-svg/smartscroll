@@ -1,6 +1,6 @@
 import type { Topic } from './topics';
 /** YouTube's own player library, loaded once. */
-export interface YTPlayer { playVideo(): void; pauseVideo(): void; seekTo(s: number, ahead: boolean): void; mute(): void; unMute(): void; setVolume(v: number): void; isMuted(): boolean; getPlayerState(): number; destroy(): void }
+export interface YTPlayer { playVideo(): void; pauseVideo(): void; seekTo(s: number, ahead: boolean): void; mute(): void; unMute(): void; setVolume(v: number): void; isMuted(): boolean; getPlayerState(): number; getCurrentTime(): number; destroy(): void }
 interface YTApi { Player: new (el: HTMLElement, o: object) => YTPlayer }
 declare global { interface Window { YT?: YTApi; onYouTubeIframeAPIReady?: () => void } }
 let ready: Promise<YTApi> | null = null;

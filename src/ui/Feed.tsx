@@ -12,6 +12,7 @@ import { Video } from '../posts/Video';
 import { Acts, type Vote } from './Acts';
 import { glowPost } from './Glow';
 import { Icon } from './icons';
+import { Sound } from './Sound';
 
 type Item = { key: string; post: Post; pick?: Picked } | { key: string; soft: string };
 const AHEAD = 7, desktop = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -140,11 +141,10 @@ export function Feed({ list, start, from = 0, on, onEnd }: { list?: Post[]; star
 function Soft({ id }: { id: string }) { const m = messageById(id)!; return <div className="soft"><h2>{m.big}</h2><p>{m.small}</p></div>; }
 
 function Slide({ post, note, today, active, onVote, onGone }: { post: Post; note: string; today: string; active: boolean; onVote: Vote; onGone: () => void }) {
-  const sound = useStore((s) => s.settings.sound);
   if (post.kind === 'video') return <div className="post k-video"><Video post={post} active={active} onGone={onGone} />
     <div className="caption"><p><Source post={post}>{post.channel}</Source>{post.promo ? ' (their own post)' : ''}{note && ` · ${note}`}</p><h2>{post.title}</h2></div>
     <Acts post={post} onVote={onVote} className="rail" />
-    <button className="sound" aria-label={sound ? 'Turn sound off' : 'Turn sound on'} aria-pressed={sound} onClick={() => setSettings({ sound: !sound })}><Icon name={sound ? 'sound' : 'mute'} size={22} />{!sound && <b>Sound</b>}</button>
+    <Sound />
   </div>;
   return <div className={`post k-${post.kind}`} style={inks(post.topic)}>
     <div className="stage">{post.kind === 'demo' ? <Demo post={post} active={active} onGone={onGone} /> : post.kind === 'news' ? <News post={post} onGone={onGone} /> : post.kind === 'picture' ? <Picture post={post} onGone={onGone} /> : post.kind === 'past' ? <Past post={post} today={post.md === today} onGone={onGone} /> : <Card post={post} active={active} />}</div>

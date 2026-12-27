@@ -18,7 +18,7 @@ Then open http://localhost:5180. The first start on a new computer needs `npm in
 
 ## The tabs
 
-- **Feed:** a page you scroll, mixing every kind of post. A tapped video opens full screen.
+- **Feed:** a page you scroll, mixing every kind of post. A video plays by itself once it is nearly all on screen; tapping it opens it full screen.
 - **Reels:** one video per screen, endlessly.
 - **Explore:** topics, search and today's news.
 - **You:** saved posts, time spent, your topic mix, settings, and "Pick topics again" to see the sign-up.
@@ -54,7 +54,7 @@ Likes, saved posts and history stay in the browser you use. Use **You > Save a b
 | `npm test` | Feed mix, check-ins, content rules |
 | `npm run check:cards` | Every card's source and pictures still exist |
 | `node e2e/people.mjs` | 600-post sessions for different people |
-| `node e2e/home.mjs <folder> [parts]` | Sign-up and the Feed tab. Parts: signup, scroll, steady, watch, actions |
+| `node e2e/home.mjs <folder> [parts]` | Sign-up and the Feed tab. Parts: signup, scroll, steady, autoplay, watch, actions |
 | `node e2e/feed.mjs <folder> [parts]` | Reels. Parts: swipes, actions, flicks, video, desktop |
 | `node e2e/screens.mjs <folder>` | Explore, Saved and You |
 | `node e2e/look.mjs <folder>` | Pictures of a walk through the app |

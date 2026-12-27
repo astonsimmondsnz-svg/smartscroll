@@ -39,7 +39,7 @@ export function App() {
   return <div className={'app' + (tab === 'reels' || view ? ' full' : '')} data-phase={phase}>
     <Glow drain={phase !== 'free'} />
     <main inert={phase !== 'free'}>
-      <div className="pane" data-on={tab === 'feed' && clear} inert={tab !== 'feed' || !clear}><Home on={free && tab === 'feed' && clear} watch={watch} /></div>
+      <div className="pane" data-on={tab === 'feed' && clear} inert={tab !== 'feed' || !clear}><Home here={tab === 'feed'} on={free && tab === 'feed' && clear} watch={watch} /></div>
       {reeled && <div className="pane reels" data-on={tab === 'reels' && clear} inert={tab !== 'reels' || !clear}><Feed on={free && tab === 'reels' && clear} /></div>}
       {tab === 'explore' && <div className="pane" data-on={clear} inert={!clear}><Explore on={clear} open={open} topic={page === 'saved' ? null : page} setTopic={pick} /></div>}
       {tab === 'you' && <div className="pane" data-on={clear} inert={!clear}>{page === 'saved' ? <SavedScreen open={open} back={() => pick(null)} /> : <You open={open} seeSaved={() => pick('saved')} />}</div>}
